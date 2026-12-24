@@ -2,7 +2,7 @@
 <html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>사족 보행 제어 · MPC, WBIC와 잔차 강화학습 | 정성훈</title>
+<title>정성훈 | 로보틱스 포트폴리오 · 양팔 매니퓰레이션과 보행 제어</title>
 <style>
   /* 레이아웃: 한 장짜리 엔지니어링 시트 — 머리말 → 구조도(주인공) → 그림과 연동되는 1분 설명 → 예상 질문 → 실기 문제 → 맡은 일 */
   :root{
@@ -168,26 +168,419 @@
   .study td{min-width:140px;vertical-align:top}
   .study td:nth-child(2){min-width:300px}
   @media print{.figwrap svg,table{min-width:0} .figwrap,tr{break-inside:avoid} nav{display:none}}
+  body{margin:0}
+  .wrap{padding-top:22px}
+  .cover{background:#102439;color:#f4fafc;display:grid;grid-template-columns:1.15fr 1fr;align-items:center;border-radius:18px;overflow:hidden}
+  .bio{padding:30px 0 32px 32px;word-break:keep-all}
+  .bio h1{font-size:clamp(26px,3.1vw,38px);line-height:1.32;margin:12px 0}
+  .bio p{color:#c8d9e5;margin:0;font-size:14px}
+  .bio b,.kicker{font:600 12px var(--mono);letter-spacing:.1em;color:#68e4ce}
+  .cover svg{width:100%}
+  .top nav{border:0;margin:0;padding:6px 0}
+  .top nav a,.return{color:var(--ink-2);text-decoration:none}
+  .top nav a:hover,.return:hover{color:var(--cmd);text-decoration:underline}
+  .index{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 14px}
+  .index a{display:block;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:9px;font-weight:650;font-size:14px}
+  .index small{display:block;font:12px var(--mono);color:var(--cmd);margin-bottom:3px}
+  .index a[aria-current],.index a:hover{background:var(--cmd-soft);border-color:var(--cmd)}
+  .map{background:var(--sheet);padding:22px;border:1px solid var(--rule);border-radius:14px;margin:0 0 24px;word-break:keep-all}
+  .map p{margin:6px 0 12px;color:var(--ink-2);font-size:14px}
+  .map h2{margin:6px 0 0;font-size:22px}
+  .map .kicker,.chapter .kicker{color:var(--cmd)}
+  .map .badge{font-size:12px;color:var(--exec);margin-left:12px;letter-spacing:0}
+  .map svg{width:100%;display:block;min-width:780px}
+  .map text{fill:var(--ink);font:650 16px var(--sans)}
+  .map .sub{font:13px var(--sans);fill:var(--ink-2)}
+  .map .wire{fill:none;stroke:var(--ink-2);stroke-width:1.6}
+  .map .feedback{stroke-dasharray:5 4}
+  .map .note{background:var(--paper);padding:12px 16px;border-left:3px solid var(--cmd);margin:12px 0 0;color:var(--ink)}
+  .map .note b{color:var(--cmd);margin-right:10px}
+  .canvas{overflow:auto}
+  .chapter{margin:42px 0 18px}
+  .chapter h2{font-size:25px;margin:5px 0}
+  .return{font-size:13px;float:right}
+  .mobiletip{display:none}
+  @media(max-width:850px){
+    .index{grid-template-columns:repeat(3,1fr)}
+    .index a{font-size:13px;padding:8px}
+    .cover{grid-template-columns:1fr}
+    .bio{padding:20px}
+    .cover svg{max-width:460px;margin:auto}
+    .map{padding:14px}
+    .mobiletip{display:block;font-size:12px;color:var(--cmd)}
+  }
+  @media(max-width:420px){.index{grid-template-columns:repeat(2,1fr)}}
+  @media print{.map[hidden]{display:block}.index,.return,.mobiletip{display:none}.map{break-inside:avoid}.map svg{min-width:0}}
 </style></head><body>
 
 <div class="wrap">
-<header class="top">
-  <p class="eyebrow">정성훈 · 제어 소프트웨어 포트폴리오</p>
-  <h1>사족 보행 제어 · MPC, WBIC와 잔차 강화학습</h1>
-  <p class="thesis">16자유도 사족 로봇의 보행 제어기를 모델 기반(Convex MPC + WBIC)으로 설계하고, 실시간 C++ 로 구현해 EtherCAT·CAN-FD 실기에서 검증했습니다. 같은 제어기로 만든 보행을 기준으로 강화학습 정책이 관절별 보정량을 결정하도록 설계했습니다.</p>
-  <ul class="facts">
-    <li><b>1 kHz</b> 전신 제어 루프</li>
-    <li><b>50 Hz</b> 볼록 MPC · 별도 스레드</li>
-    <li><b>16축</b> EtherCAT → CAN-FD</li>
-    <li>드라이버 PD 추종</li>
-  </ul>
-  <nav aria-label="바로가기">
-    <a href="#fig-h">제어 구조</a><a href="#talk-h">1분 설명</a><a href="#pr-h">실기 문제</a>
+<header class="top" id="home">
+  <div class="cover">
+    <div class="bio">
+      <b>정성훈　/　ROBOTICS ENGINEER · Ph.D.</b>
+      <h1>양팔 매니퓰레이션과<br>보행 제어</h1>
+      <p>두 손으로 부품을 체결할 때와 발로 지면을 디딜 때, 로봇은 접촉력을 어떻게 조절할까요? 기구와 센서 설계부터 실시간 제어, 강화학습 정책의 실기 시험까지 제가 다룬 문제를 소개합니다.</p>
+    </div>
+    <svg viewBox="0 0 480 230" role="img" aria-label="양팔 로봇의 공구와 사족 로봇의 접지점을 표시한 기구 개념도">
+      <defs>
+        <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" stroke="#274259" fill="none"/></pattern>
+        <g id="joint" fill="#102439" stroke="#cde9ff" stroke-width="2"><circle r="8"/><circle r="3" fill="#77ded2" stroke="none"/></g>
+        <g id="arm">
+          <path d="M22 173H66L60 161H28Z" fill="#5b8aab"/>
+          <path d="M44 159L26 86L81 54L91 99" fill="none" stroke="#bbd5ed" stroke-width="13" stroke-linejoin="round"/>
+          <path d="M44 159L26 86L81 54L91 99" fill="none" stroke="#356183" stroke-width="6"/>
+          <use href="#joint" x="44" y="159"/><use href="#joint" x="26" y="86"/><use href="#joint" x="81" y="54"/><use href="#joint" x="91" y="99"/>
+          <path d="M91 107V125M91 114H103V125" stroke="#68e4ce" stroke-width="4" fill="none"/>
+        </g>
+        <g id="leg"><path d="M0 0L25 35L-4 76" fill="none" stroke="#bbd5ed" stroke-width="9" stroke-linejoin="round"/><use href="#joint"/><use href="#joint" x="25" y="35"/><circle cx="-4" cy="76" r="5" fill="#68e4ce"/></g>
+      </defs>
+      <path fill="url(#grid)" d="M0 20H470V190H0Z"/>
+      <path d="M8 174H462M231 30V186" stroke="#63849f" stroke-dasharray="4 4"/>
+      <use href="#arm"/><use href="#arm" transform="translate(224 0) scale(-1 1)"/>
+      <path d="M91 129H133V148H91Z" stroke="#68e4ce" fill="#1f5b61"/><path d="M112 94V158M78 138H146" stroke="#68e4ce" stroke-dasharray="3 4"/>
+      <g opacity=".48"><use href="#leg" x="313" y="97"/><use href="#leg" x="411" y="97"/></g>
+      <path d="M280 82H385L405 64H430L443 83L420 97L400 91L387 106H280Z" fill="#365d7b" stroke="#bbd5ed" stroke-width="2"/>
+      <circle cx="423" cy="77" r="3" fill="#68e4ce"/><use href="#leg" x="287" y="97"/><use href="#leg" x="384" y="97"/>
+      <path d="M265 173V144L260 150M265 144L270 150M362 173V144L357 150M362 144L367 150" stroke="#68e4ce" fill="none" stroke-width="2"/>
+      <g fill="#9fe7e1" font-size="11" font-family="monospace" letter-spacing="2" text-anchor="middle"><text x="112" y="209">MANIPULATION</text><text x="353" y="209">LOCOMOTION</text></g>
+    </svg>
+  </div>
+  <nav aria-label="상세 자료">
+    <a href="#fig-h">MPC · WBIC</a><a href="#talk-h">1분 설명</a><a href="#pr-h">실기 문제</a>
     <a href="#rl-h">잔차 RL</a><a href="#study">학습과 검증</a><a href="#amp-h">팀 정책</a>
     <a href="#mq-h">소형 사족</a><a href="#gz-h">시선 제어</a>
   </nav>
 </header>
+<nav id="maps" class="index" aria-label="기술 구조도"><a href="#dual"><small>01</small>양팔 협조</a><a href="#force"><small>02</small>위치·힘 제어</a><a href="#reference"><small>03</small>MPC 참조표</a><a href="#residual"><small>04</small>BC · PPO</a><a href="#measured"><small>05</small>실측 미세조정</a><a href="#validation"><small>06</small>실기 검증</a></nav>
+<section id="dual" class="map" aria-labelledby="dual-title">
+  <div class="kicker">01　/　MANIPULATION<span class="badge">체결 자동화 구현 · 협조 제어는 설계안</span></div>
+  <h2 id="dual-title">두 팔이 하나의 물체를 다룰 때</h2>
+  <p>대구경 디스펜서 너트 체결 프로젝트에서 RGB 영상으로 체결 위치를 찾고, 전용 공구와 RoboDK 작업 환경을 설계했습니다. 아래는 이 경험을 바탕으로 한 손은 지지하고 다른 손은 회전하는 작업을 구성한 설계안입니다.</p>
+  <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
+  <div class="canvas" tabindex="0" role="region" aria-label="양팔 협조 구조도">
+  <svg viewBox="0 0 1000 312" role="img" aria-labelledby="dual-title dual-desc">
+    <desc id="dual-desc">대구경 디스펜서 너트 체결 프로젝트에서 RGB 영상으로 체결 위치를 찾고, 전용 공구와 RoboDK 작업 환경을 설계했습니다. 아래는 이 경험을 바탕으로 한 손은 지지하고 다른 손은 회전하는 작업을 구성한 설계안입니다. 두 팔의 위치 오차가 작아도 물체를 사이에 두고 서로 밀 수 있습니다. 공구 회전에 필요한 토크와 물체를 누르는 불필요한 내력을 구분해 평가할 계획입니다.</desc>
+    <defs><marker id="dual-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
+    <path class="wire" d="M231 82H269" marker-end="url(#dual-arrow)"/>
+    <path class="wire" d="M231 228H269" marker-end="url(#dual-arrow)"/>
+    <path class="wire" d="M375 119V191" marker-end="url(#dual-arrow)"/>
+    <path class="wire" d="M406 191V164H625V119" marker-end="url(#dual-arrow)"/>
+    <path class="wire" d="M481 228H519" marker-end="url(#dual-arrow)"/>
+    <path class="wire" d="M731 82H769" marker-end="url(#dual-arrow)"/>
+    <path class="wire" d="M663 191V154H839V119" marker-end="url(#dual-arrow)"/>
+    <path class="wire" d="M875 119V191" marker-end="url(#dual-arrow)"/>
+    <path class="wire feedback" d="M875 265V294H375V265" marker-end="url(#dual-arrow)"/>
+    <g transform="translate(125 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">RGB 영상</text><text y="18" class="sub">체결 위치 인식</text>
+    </g>
+    <g transform="translate(375 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">작업 좌표계</text><text y="18" class="sub">물체와 공구의 상대 자세</text>
+    </g>
+    <g transform="translate(625 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">지지 팔</text><text y="18" class="sub">물체 자세 유지</text>
+    </g>
+    <g transform="translate(875 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">공동 작업</text><text y="18" class="sub">공구 회전과 물체 고정</text>
+    </g>
+    <g transform="translate(125 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">작업 모델</text><text y="18" class="sub">공구 형상 · 작업 공간</text>
+    </g>
+    <g transform="translate(375 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">협조 계획</text><text y="18" class="sub">상대 자세 · 동작 타이밍</text>
+    </g>
+    <g transform="translate(625 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
+      <text y="-4">작업 팔</text><text y="18" class="sub">체결축 정렬과 회전</text>
+    </g>
+    <g transform="translate(875 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">접촉 상태</text><text y="18" class="sub">미끄러짐 · 양팔 내력</text>
+    </g>
+  </svg></div>
+  <div class="hint">┄┄▶　접촉 상태를 협조 계획에 반영</div>
+  <p class="note"><b>검증할 질문</b>두 팔의 위치 오차가 작아도 물체를 사이에 두고 서로 밀 수 있습니다. 공구 회전에 필요한 토크와 물체를 누르는 불필요한 내력을 구분해 평가할 계획입니다.</p>
+</section>
+<section id="force" class="map" aria-labelledby="force-title">
+  <div class="kicker">02　/　CONTACT CONTROL<span class="badge">구현 경험 · 제어 원리도</span></div>
+  <h2 id="force-title">위치와 힘을 어느 방향에서 제어할까?</h2>
+  <p>이송 설비 연결 작업과 다축 로드셀 교정 장비에 하이브리드 위치·힘 제어를 적용했습니다. 평면을 따라 공구를 움직이는 예에서는 접선 방향의 위치와 표면에 수직인 힘을 각각 제어합니다.</p>
+  <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
+  <div class="canvas" tabindex="0" role="region" aria-label="위치·힘 제어 구조도">
+  <svg viewBox="0 0 1000 312" role="img" aria-labelledby="force-title force-desc">
+    <desc id="force-desc">이송 설비 연결 작업과 다축 로드셀 교정 장비에 하이브리드 위치·힘 제어를 적용했습니다. 평면을 따라 공구를 움직이는 예에서는 접선 방향의 위치와 표면에 수직인 힘을 각각 제어합니다. 순응 장치의 스트레인 게이지 신호를 STM32에서 디지털 값으로 변환해 제어 프로그램으로 전달했습니다. 별도의 교정 장비에서는 6자유도 병렬로봇으로 센서에 기준 힘과 토크를 가했습니다.</desc>
+    <defs><marker id="force-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
+    <path class="wire" d="M231 82H269" marker-end="url(#force-arrow)"/>
+    <path class="wire" d="M481 82H519" marker-end="url(#force-arrow)"/>
+    <path class="wire" d="M731 82H769" marker-end="url(#force-arrow)"/>
+    <path class="wire" d="M231 228H269" marker-end="url(#force-arrow)"/>
+    <path class="wire" d="M406 191V164H625V119" marker-end="url(#force-arrow)"/>
+    <path class="wire" d="M875 119V191" marker-end="url(#force-arrow)"/>
+    <path class="wire" d="M769 228H731" marker-end="url(#force-arrow)"/>
+    <path class="wire feedback" d="M519 228H481" marker-end="url(#force-arrow)"/>
+    <path class="wire feedback" d="M875 45V16H375V45" marker-end="url(#force-arrow)"/>
+    <g transform="translate(125 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">목표 궤적</text><text y="18" class="sub">접선 방향 위치</text>
+    </g>
+    <g transform="translate(375 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">위치 제어</text><text y="18" class="sub">목표와 현재 위치의 오차</text>
+    </g>
+    <g transform="translate(625 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">방향별 합성</text><text y="18" class="sub">작업 좌표계에서 결합</text>
+    </g>
+    <g transform="translate(875 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">로봇과 공구</text><text y="18" class="sub">작업면과 접촉</text>
+    </g>
+    <g transform="translate(125 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">목표 접촉력</text><text y="18" class="sub">법선 방향 힘</text>
+    </g>
+    <g transform="translate(375 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">힘 제어</text><text y="18" class="sub">목표와 측정 힘의 오차</text>
+    </g>
+    <g transform="translate(625 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
+      <text y="-4">6축 F/T 측정</text><text y="18" class="sub">센서 신호 변환</text>
+    </g>
+    <g transform="translate(875 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">접촉 반력</text><text y="18" class="sub">힘과 모멘트</text>
+    </g>
+  </svg></div>
+  <div class="hint">┄┄▶　측정한 위치와 힘의 피드백</div>
+  <p class="note"><b>측정부터 제어까지</b>순응 장치의 스트레인 게이지 신호를 STM32에서 디지털 값으로 변환해 제어 프로그램으로 전달했습니다. 별도의 교정 장비에서는 6자유도 병렬로봇으로 센서에 기준 힘과 토크를 가했습니다.</p>
+</section>
+<section id="reference" class="map" aria-labelledby="reference-title">
+  <div class="kicker">03　/　REFERENCE GENERATION<span class="badge">오프라인 생성 · 실기 추론에 사용</span></div>
+  <h2 id="reference-title">MPC가 만든 동작을 정책의 기준각으로 바꾸기</h2>
+  <p>MuJoCo에서 여러 속도 명령으로 MPC 보행을 실행합니다. 기록한 관절 목표와 피드포워드 토크를 드라이버 PD 제어에서 사용할 수 있는 등가 위치 목표로 환산합니다.</p>
+  <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
+  <div class="canvas" tabindex="0" role="region" aria-label="MPC 참조표 구조도">
+  <svg viewBox="0 0 1000 312" role="img" aria-labelledby="reference-title reference-desc">
+    <desc id="reference-desc">MuJoCo에서 여러 속도 명령으로 MPC 보행을 실행합니다. 기록한 관절 목표와 피드포워드 토크를 드라이버 PD 제어에서 사용할 수 있는 등가 위치 목표로 환산합니다. 명령 속도와 실제로 낸 속도가 다를 수 있어 참조를 보간할 때 달성 속도를 활용합니다. 정책이 기준각을 보정할 수 있는 범위에는 한계가 있으므로 정지와 방향 전환 응답을 따로 검사합니다.</desc>
+    <defs><marker id="reference-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
+    <path class="wire" d="M231 82H269" marker-end="url(#reference-arrow)"/>
+    <path class="wire" d="M481 82H519" marker-end="url(#reference-arrow)"/>
+    <path class="wire" d="M731 82H769" marker-end="url(#reference-arrow)"/>
+    <path class="wire" d="M875 119V191" marker-end="url(#reference-arrow)"/>
+    <path class="wire feedback" d="M875 265V294H375V265" marker-end="url(#reference-arrow)"/>
+    <path class="wire" d="M231 228H269" marker-end="url(#reference-arrow)"/>
+    <path class="wire" d="M481 228H519" marker-end="url(#reference-arrow)"/>
+    <g transform="translate(125 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">속도 명령 격자</text><text y="18" class="sub">전진 · 측방 · 선회</text>
+    </g>
+    <g transform="translate(375 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">MuJoCo + MPC</text><text y="18" class="sub">보행 궤적과 속도 기록</text>
+    </g>
+    <g transform="translate(625 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">등가 관절 목표</text><text y="18" class="sub">토크를 위치로 환산</text>
+    </g>
+    <g transform="translate(875 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">위상별 집계</text><text y="18" class="sub">주기 정렬과 평균</text>
+    </g>
+    <g transform="translate(125 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">실행 중 명령</text><text y="18" class="sub">목표 속도 · 다음 위상</text>
+    </g>
+    <g transform="translate(375 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">참조 조회</text><text y="18" class="sub">명령과 위상에 따른 보간</text>
+    </g>
+    <g transform="translate(625 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
+      <text y="-4">기준 관절각</text><text y="18" class="sub">정책 잔차와 합산</text>
+    </g>
+    <g transform="translate(875 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">참조표 저장</text><text y="18" class="sub">달성 속도와 위상</text>
+    </g>
+  </svg></div>
+  <div class="hint">┄┄▶　저장한 참조표 조회</div>
+  <p class="note"><b>기준각의 한계</b>명령 속도와 실제로 낸 속도가 다를 수 있어 참조를 보간할 때 달성 속도를 활용합니다. 정책이 기준각을 보정할 수 있는 범위에는 한계가 있으므로 정지와 방향 전환 응답을 따로 검사합니다.</p>
+</section>
+<section id="residual" class="map" aria-labelledby="residual-title">
+  <div class="kicker">04　/　RESIDUAL RL<span class="badge">학습과 실행 경로</span></div>
+  <h2 id="residual-title">기본 정책을 유지하면서 새로운 행동 배우기</h2>
+  <p>먼저 시뮬레이션에서 MPC 참조표를 사용하는 잔차 정책을 학습합니다. 후속 학습을 시작할 때 이 정책을 두 벌로 복사해 하나는 교사로 고정하고 다른 하나는 계속 갱신합니다.</p>
+  <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
+  <div class="canvas" tabindex="0" role="region" aria-label="BC · PPO 구조도">
+  <svg viewBox="0 0 1000 312" role="img" aria-labelledby="residual-title residual-desc">
+    <desc id="residual-desc">먼저 시뮬레이션에서 MPC 참조표를 사용하는 잔차 정책을 학습합니다. 후속 학습을 시작할 때 이 정책을 두 벌로 복사해 하나는 교사로 고정하고 다른 하나는 계속 갱신합니다. 행동 복제 가중치를 0까지 줄인 뒤에도 참조표는 유지합니다. 실기에서는 추정기와 이력 인코더, 정책과 참조표가 관절 목표를 만듭니다. 고정 교사와 PPO 갱신은 학습에만 사용합니다.</desc>
+    <defs><marker id="residual-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
+    <path class="wire" d="M231 82H269" marker-end="url(#residual-arrow)"/>
+    <path class="wire" d="M481 82H519" marker-end="url(#residual-arrow)"/>
+    <path class="wire" d="M731 82H769" marker-end="url(#residual-arrow)"/>
+    <path class="wire" d="M125 119V144H343V191" marker-end="url(#residual-arrow)"/>
+    <path class="wire" d="M231 228H269" marker-end="url(#residual-arrow)"/>
+    <path class="wire" d="M481 228H519" marker-end="url(#residual-arrow)"/>
+    <path class="wire" d="M731 228H769" marker-end="url(#residual-arrow)"/>
+    <path class="wire" d="M875 191V119" marker-end="url(#residual-arrow)"/>
+    <path class="wire" d="M406 191V164H625V119" marker-end="url(#residual-arrow)"/>
+    <path class="wire feedback" d="M875 45V16H990V293H375V265" marker-end="url(#residual-arrow)"/>
+    <g transform="translate(125 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">기본 잔차 정책</text><text y="18" class="sub">같은 가중치에서 시작</text>
+    </g>
+    <g transform="translate(375 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">고정 교사</text><text y="18" class="sub">기준 행동 출력</text>
+    </g>
+    <g transform="translate(625 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">행동 복제 손실</text><text y="18" class="sub">교사와 학생 출력 비교</text>
+    </g>
+    <g transform="translate(875 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">정책 갱신</text><text y="18" class="sub">PPO + 감소하는 BC 가중치</text>
+    </g>
+    <g transform="translate(125 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">관측과 이력</text><text y="18" class="sub">속도 추정 · 이력 인코더</text>
+    </g>
+    <g transform="translate(375 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">학습 중인 정책</text><text y="18" class="sub">관절별 잔차 출력</text>
+    </g>
+    <g transform="translate(625 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
+      <text y="-4">관절 목표</text><text y="18" class="sub">MPC 기준각 + 잔차</text>
+    </g>
+    <g transform="translate(875 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">Isaac Lab</text><text y="18" class="sub">보상과 다음 관측</text>
+    </g>
+  </svg></div>
+  <div class="hint">┄┄▶　갱신한 정책 가중치 반영</div>
+  <p class="note"><b>실행 시 남는 부분</b>행동 복제 가중치를 0까지 줄인 뒤에도 참조표는 유지합니다. 실기에서는 추정기와 이력 인코더, 정책과 참조표가 관절 목표를 만듭니다. 고정 교사와 PPO 갱신은 학습에만 사용합니다.</p>
+</section>
+<section id="measured" class="map" aria-labelledby="measured-title">
+  <div class="kicker">05　/　REAL DATA<span class="badge">표본 방식은 모의 평가 · 위상 방식은 실험 단계</span></div>
+  <h2 id="measured-title">실제 보행의 어느 순간과 비교할까?</h2>
+  <p>같은 전진 명령에도 발을 딛는 자세와 드는 자세가 섞여 있습니다. 같은 기본 정책에서 출발해 실측 자세를 선택하는 기준만 바꾼 두 실험을 비교합니다.</p>
+  <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
+  <div class="canvas" tabindex="0" role="region" aria-label="실측 미세조정 구조도">
+  <svg viewBox="0 0 1000 312" role="img" aria-labelledby="measured-title measured-desc">
+    <desc id="measured-desc">같은 전진 명령에도 발을 딛는 자세와 드는 자세가 섞여 있습니다. 같은 기본 정책에서 출발해 실측 자세를 선택하는 기준만 바꾼 두 실험을 비교합니다. 기록과 명령이 일치할 때만 실측 자세 보상을 적용합니다. A와 B는 별개의 학습 실험입니다. 위상을 맞추면 발을 드는 타이밍을 구별할 수 있지만 실제 접촉 시점이 달라질 때 오히려 불리할 수 있습니다.</desc>
+    <defs><marker id="measured-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
+    <path class="wire" d="M231 82H269" marker-end="url(#measured-arrow)"/>
+    <path class="wire" d="M481 82H519" marker-end="url(#measured-arrow)"/>
+    <path class="wire" d="M731 82H769" marker-end="url(#measured-arrow)"/>
+    <path class="wire" d="M375 119V191" marker-end="url(#measured-arrow)"/>
+    <path class="wire" d="M481 228H519" marker-end="url(#measured-arrow)"/>
+    <path class="wire" d="M731 228H769" marker-end="url(#measured-arrow)"/>
+    <path class="wire feedback" d="M125 191V155H875V119" marker-end="url(#measured-arrow)"/>
+    <path class="wire feedback" d="M125 265V294H875V265" marker-end="url(#measured-arrow)"/>
+    <g transform="translate(125 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">실기 MPC 기록</text><text y="18" class="sub">명령 · 관절각 · 접촉 추정</text>
+    </g>
+    <g transform="translate(375 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">정상 보행 추출</text><text y="18" class="sub">명령 전환 직후 제외</text>
+    </g>
+    <g transform="translate(625 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">실험 A · 최근접</text><text y="18" class="sub">같은 명령의 자세 표본</text>
+    </g>
+    <g transform="translate(875 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">표본 기반 보상</text><text y="18" class="sub">가장 가까운 자세와 비교</text>
+    </g>
+    <g transform="translate(125 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">시뮬레이션 상태</text><text y="18" class="sub">명령 · 현재 자세 · 위상</text>
+    </g>
+    <g transform="translate(375 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
+      <text y="-4">위상 정렬</text><text y="18" class="sub">지지 해제 추정 시점</text>
+    </g>
+    <g transform="translate(625 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
+      <text y="-4">실험 B · 위상 평균</text><text y="18" class="sub">명령과 위상별 평균 자세</text>
+    </g>
+    <g transform="translate(875 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
+      <text y="-4">위상 기반 보상</text><text y="18" class="sub">해당 구간의 평균과 비교</text>
+    </g>
+  </svg></div>
+  <div class="hint">┄┄▶　두 실험에서 비교할 현재 상태</div>
+  <p class="note"><b>두 방식의 공통 조건</b>기록과 명령이 일치할 때만 실측 자세 보상을 적용합니다. A와 B는 별개의 학습 실험입니다. 위상을 맞추면 발을 드는 타이밍을 구별할 수 있지만 실제 접촉 시점이 달라질 때 오히려 불리할 수 있습니다.</p>
+</section>
+<section id="validation" class="map" aria-labelledby="validation-title">
+  <div class="kicker">06　/　SIM TO REAL<span class="badge">기본 정책 실기 시험 · 후속 정책은 별도 평가</span></div>
+  <h2 id="validation-title">시뮬레이션에서 실기까지 무엇을 대조할까?</h2>
+  <p>정지 명령 뒤 로봇이 다시 뒤로 움직인 사례를 추적했습니다. 배포 코드의 계산 오차, 시뮬레이션 모델의 차이, 실제 로봇에서의 추정 오차를 나눠 확인합니다.</p>
+  <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
+  <div class="canvas" tabindex="0" role="region" aria-label="실기 검증 구조도">
+  <svg viewBox="0 0 1000 312" role="img" aria-labelledby="validation-title validation-desc">
+    <desc id="validation-desc">정지 명령 뒤 로봇이 다시 뒤로 움직인 사례를 추적했습니다. 배포 코드의 계산 오차, 시뮬레이션 모델의 차이, 실제 로봇에서의 추정 오차를 나눠 확인합니다. 정지 명령 시점부터의 순변위와 최대 전진 지점에서 되돌아온 거리를 별도로 봅니다. 속도 추정기에 명령을 넣지 않는 실험도 진행했지만, 추정기가 복귀의 원인이었다고 단정할 근거는 아직 부족합니다.</desc>
+    <defs><marker id="validation-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
+    <path class="wire" d="M231 82H269" marker-end="url(#validation-arrow)"/>
+    <path class="wire" d="M481 82H519" marker-end="url(#validation-arrow)"/>
+    <path class="wire" d="M731 82H769" marker-end="url(#validation-arrow)"/>
+    <path class="wire" d="M875 119V191" marker-end="url(#validation-arrow)"/>
+    <path class="wire" d="M769 228H731" marker-end="url(#validation-arrow)"/>
+    <path class="wire" d="M519 228H481" marker-end="url(#validation-arrow)"/>
+    <path class="wire" d="M269 228H231" marker-end="url(#validation-arrow)"/>
+    <path class="wire feedback" d="M125 191V155H625V119" marker-end="url(#validation-arrow)"/>
+    <g transform="translate(125 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">정책 내보내기</text><text y="18" class="sub">가중치 · 관측 순서</text>
+    </g>
+    <g transform="translate(375 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">C++ 추론 대조</text><text y="18" class="sub">같은 입력의 출력 오차</text>
+    </g>
+    <g transform="translate(625 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">MuJoCo 평가</text><text y="18" class="sub">실제 제어 코드와 구동 모델</text>
+    </g>
+    <g transform="translate(875 82)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">배포 판단</text><text y="18" class="sub">명령 추종 · 넘어짐 · 포화</text>
+    </g>
+    <g transform="translate(125 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--cmd)" fill="var(--cmd-soft)"/>
+      <text y="-4">모델 보완</text><text y="18" class="sub">마찰 · 관성 · 지연</text>
+    </g>
+    <g transform="translate(375 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
+      <text y="-4">동일 명령 재현</text><text y="18" class="sub">정지와 모드 전환 비교</text>
+    </g>
+    <g transform="translate(625 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
+      <text y="-4">로그 분석</text><text y="18" class="sub">추정 속도와 관절 목표</text>
+    </g>
+    <g transform="translate(875 228)" text-anchor="middle">
+      <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
+      <text y="-4">실기 시험</text><text y="18" class="sub">기본 정책 보행 기록</text>
+    </g>
+  </svg></div>
+  <div class="hint">┄┄▶　보완한 모델로 재평가</div>
+  <p class="note"><b>정지 응답을 읽는 법</b>정지 명령 시점부터의 순변위와 최대 전진 지점에서 되돌아온 거리를 별도로 봅니다. 속도 추정기에 명령을 넣지 않는 실험도 진행했지만, 추정기가 복귀의 원인이었다고 단정할 근거는 아직 부족합니다.</p>
+</section>
 
+<div class="chapter">
+  <a class="return" href="#home">↑ 처음으로</a>
+  <span class="kicker">DEEP DIVE　/　LOCOMOTION</span>
+  <h2>사족 로봇의 실시간 보행 제어</h2>
+  <p class="thesis">Convex MPC로 접촉력을 계획하고 WBIC로 관절 명령을 계산합니다. C++로 구현한 제어기를 EtherCAT과 CAN-FD로 연결된 16축 로봇에서 시험했습니다.</p>
+  <ul class="facts"><li><b>1 kHz</b> 전신 제어</li><li><b>50 Hz</b> MPC</li><li>드라이버 PD 추종</li></ul>
+</div>
 <section class="fig" aria-labelledby="fig-h">
   <div class="fighead">
     <h2 id="fig-h">한 장 구조도</h2>
@@ -677,7 +1070,7 @@
     <tbody>
       <tr><td>기본 정책</td><td>MuJoCo에서 MPC를 실행해 명령과 보행 위상별 기준각을 만듭니다. 정책은 기준각에 더할 잔차를 학습합니다.</td><td>실기 보행 시험. 정지 후 복귀와 명령 추종 오차가 관찰됐습니다.</td></tr>
       <tr><td>실측 자세 표본</td><td>실기 MPC 로그에서 같은 명령에 해당하는 자세 중 현재 자세와 가장 가까운 표본을 찾아 보상합니다. 걸음 주기의 어느 순간인지는 묻지 않습니다.</td><td>C++ 추론 대조와 MuJoCo 평가. 실기 성능은 미확인입니다.</td></tr>
-      <tr><td>위상별 실측 평균</td><td>발이 지면에서 떨어지는 시점을 기준으로 걸음 주기를 맞춥니다. 같은 명령과 위상의 평균 자세에 가까울수록 보상을 줍니다.</td><td>학습 실험 단계. 표본 방식 대비 개선 여부를 평가해야 합니다.</td></tr>
+      <tr><td>위상별 실측 평균</td><td>접촉 추정값에서 지지가 풀리는 시점을 기준으로 걸음 주기를 맞춥니다. 같은 명령과 위상의 평균 자세에 가까울수록 보상을 줍니다.</td><td>학습 실험 단계. 표본 방식 대비 개선 여부를 평가해야 합니다.</td></tr>
     </tbody>
   </table></div>
   <h3>후속 학습에서 고정한 것과 바꾼 것</h3>
@@ -1363,11 +1756,39 @@
   </ul>
 </section>
 
-<footer>회사 프로젝트라 로봇 이름, 실측 수치, 튜닝 값, 소스 코드는 싣지 않았습니다.</footer>
+<footer><a class="return" href="#home">↑ 처음으로</a>정성훈 · 로보틱스 포트폴리오 · 2026.12<br>프로젝트별 역할과 검증 범위를 표시했습니다. 실측 수치, 튜닝 값과 제어기 소스는 제외했습니다.</footer>
 </div>
 
 <script>
 (function(){
+  const panels = Array.from(document.querySelectorAll('.map'));
+  const links = Array.from(document.querySelectorAll('.index a'));
+  function selectMap(id) {
+    panels.forEach((panel,i) => {
+      panel.hidden = panel.id !== id;
+      if (panel.hidden) links[i].removeAttribute('aria-current');
+      else links[i].setAttribute('aria-current','true');
+    });
+  }
+  function route() {
+    const id = location.hash.slice(1);
+    if (!id) selectMap('dual');
+    if (panels.some(p => p.id === id)) {
+      selectMap(id);
+      document.getElementById('maps').scrollIntoView();
+    }
+  }
+  selectMap('dual');
+  links.forEach(link => link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null,'',link.hash);
+    selectMap(link.hash.slice(1));
+    const nav = document.getElementById('maps');
+    if (nav.getBoundingClientRect().top < 0 || nav.getBoundingClientRect().bottom > innerHeight * .35) nav.scrollIntoView();
+  }));
+  window.addEventListener('hashchange', route);
+  if (panels.some(p=>location.hash === '#' + p.id)) window.addEventListener('load',route);
   var svg = document.getElementById('arch');
   var btns = Array.prototype.slice.call(document.querySelectorAll('.step[data-step]'));
   var parts = Array.prototype.slice.call(svg.querySelectorAll('[data-steps]'));
@@ -1390,6 +1811,9 @@
   document.addEventListener('keydown', function(e){
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     var t = e.target;
+    if (t.closest('.canvas, .index, .figwrap')) return;
+    const bounds = svg.getBoundingClientRect();
+    if ((bounds.top >= innerHeight || bounds.bottom <= 0) && !t.closest('.step')) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.key === 'ArrowRight'){ show(cur >= N ? 1 : cur + 1); e.preventDefault(); }
     else if (e.key === 'ArrowLeft'){ show(cur <= 1 ? N : cur - 1); e.preventDefault(); }

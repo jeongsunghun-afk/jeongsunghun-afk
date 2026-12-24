@@ -12,6 +12,10 @@
 
 ## 대표 프로젝트
 
+**[통합 로보틱스 포트폴리오 · 인터랙티브 HTML](docs/mpc_wbic_quad.html)**
+
+GitHub 파일 화면에서 **Download raw file**을 눌러 저장한 뒤 브라우저에서 여세요. 첫 화면에서 양팔 협조, 위치·힘 제어, MPC 참조표, BC·PPO, 실측 미세조정, 실기 검증 구조도를 선택할 수 있습니다.
+
 ### [양팔 로봇 체결 자동화와 힘 제어](docs/manipulation.md)
 
 카메라로 디스펜서의 체결 위치를 찾고 대구경 너트를 돌리는 공구를 설계했습니다. 접촉력을 측정하는 순응 장치와 센서 교정용 병렬로봇, 물체에 맞춰 파지 방식을 바꾸는 그리퍼 개발 경험도 정리했습니다.
@@ -19,8 +23,6 @@
 ### [사족 보행 제어 · MPC, WBIC와 잔차 강화학습](docs/quadruped.md)
 
 실기에서 정지 명령 뒤 로봇이 뒤로 움직인 사례를 중심으로, 제어 구조와 학습 데이터의 역할, 정책별 검증 범위를 정리했습니다.
-
-[인터랙티브 구조도 다운로드](https://raw.githubusercontent.com/jeongsunghun-afk/jeongsunghun-afk/main/docs/mpc_wbic_quad.html) · HTML을 저장한 뒤 브라우저에서 열면 방향키로 제어 흐름을 따라갈 수 있습니다.
 
 ---
 
