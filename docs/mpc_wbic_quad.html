@@ -211,6 +211,13 @@
   }
   @media(max-width:420px){.index{grid-template-columns:repeat(2,1fr)}}
   @media print{.map[hidden]{display:block}.index,.return,.mobiletip{display:none}.map{break-inside:avoid}.map svg{min-width:0}}
+  .variants{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .variants button{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:8px;font:inherit;font-weight:600;padding:8px 14px;cursor:pointer}
+  .variants button[aria-pressed=true]{background:var(--plan-soft);color:var(--plan);border-color:var(--plan)}
+  .variants button:focus-visible{outline:2px solid var(--cmd);outline-offset:3px}
+  #variant-info{padding:12px 14px;margin:10px 0;background:var(--paper);border-left:3px solid var(--plan);word-break:keep-all;font-size:14px}
+  #rlpol [data-field]{fill:var(--plan);font-weight:600}
+  .map a{color:var(--plan)}
 </style></head><body>
 
 <div class="wrap">
@@ -247,7 +254,7 @@
   </div>
   <nav aria-label="상세 자료">
     <a href="#fig-h">MPC · WBIC</a><a href="#talk-h">1분 설명</a><a href="#pr-h">실기 문제</a>
-    <a href="#rl-h">잔차 RL</a><a href="#study">학습과 검증</a><a href="#amp-h">팀 정책</a>
+    <a href="#rl-h">잔차 RL · 정책 비교</a><a href="#study">학습과 검증</a><a href="#amp-h">팀 정책</a>
     <a href="#mq-h">소형 사족</a><a href="#gz-h">시선 제어</a>
   </nav>
 </header>
@@ -367,7 +374,7 @@
   <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
   <div class="canvas" tabindex="0" role="region" aria-label="MPC 참조표 구조도">
   <svg viewBox="0 0 1000 312" role="img" aria-labelledby="reference-title reference-desc">
-    <desc id="reference-desc">MuJoCo에서 여러 속도 명령으로 MPC 보행을 실행합니다. 기록한 관절 목표와 피드포워드 토크를 드라이버 PD 제어에서 사용할 수 있는 등가 위치 목표로 환산합니다. 명령 속도와 실제로 낸 속도가 다를 수 있어 참조를 보간할 때 달성 속도를 활용합니다. 정책이 기준각을 보정할 수 있는 범위에는 한계가 있으므로 정지와 방향 전환 응답을 따로 검사합니다.</desc>
+    <desc id="reference-desc">MuJoCo에서 여러 속도 명령으로 MPC 보행을 실행합니다. 기록한 관절 목표와 피드포워드 토크를 드라이버 PD 제어에서 사용할 수 있는 등가 위치 목표로 환산합니다. 다음 정책 주기의 위상에 해당하는 구간 하나를 고릅니다. 그 안에서 시뮬레이션에서 측정한 속도를 기준으로 전진·측방·선회 명령을 각각 선형 보간하고, 세 보정량을 기준 자세에 더합니다. 정책이 기준각을 보정할 수 있는 범위에는 한계가 있으므로 정지와 방향 전환 응답을 따로 검사합니다.</desc>
     <defs><marker id="reference-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
     <path class="wire" d="M231 82H269" marker-end="url(#reference-arrow)"/>
     <path class="wire" d="M481 82H519" marker-end="url(#reference-arrow)"/>
@@ -398,7 +405,7 @@
     </g>
     <g transform="translate(375 228)" text-anchor="middle">
       <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
-      <text y="-4">참조 조회</text><text y="18" class="sub">명령과 위상에 따른 보간</text>
+      <text y="-4">참조 조회</text><text y="18" class="sub">위상 구간 선택 · 명령 보간</text>
     </g>
     <g transform="translate(625 228)" text-anchor="middle">
       <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
@@ -410,16 +417,17 @@
     </g>
   </svg></div>
   <div class="hint">┄┄▶　저장한 참조표 조회</div>
-  <p class="note"><b>기준각의 한계</b>명령 속도와 실제로 낸 속도가 다를 수 있어 참조를 보간할 때 달성 속도를 활용합니다. 정책이 기준각을 보정할 수 있는 범위에는 한계가 있으므로 정지와 방향 전환 응답을 따로 검사합니다.</p>
+  <p class="note"><b>기준각 계산</b>다음 정책 주기의 위상에 해당하는 구간 하나를 고릅니다. 그 안에서 시뮬레이션에서 측정한 속도를 기준으로 전진·측방·선회 명령을 각각 선형 보간하고, 세 보정량을 기준 자세에 더합니다. 정책이 기준각을 보정할 수 있는 범위에는 한계가 있으므로 정지와 방향 전환 응답을 따로 검사합니다.</p>
+  <a href="#rl-h">기본 정책과 후속 정책의 추론 구조 비교 →</a>
 </section>
 <section id="residual" class="map" aria-labelledby="residual-title">
   <div class="kicker">04　/　RESIDUAL RL<span class="badge">학습과 실행 경로</span></div>
   <h2 id="residual-title">기본 정책을 유지하면서 새로운 행동 배우기</h2>
-  <p>먼저 시뮬레이션에서 MPC 참조표를 사용하는 잔차 정책을 학습합니다. 후속 학습을 시작할 때 이 정책을 두 벌로 복사해 하나는 교사로 고정하고 다른 하나는 계속 갱신합니다.</p>
+  <p>MPC 참조표로 학습한 기본 정책을 두 벌로 복사합니다. 교사는 고정하고 학생의 속도 추정기에서만 명령 세 성분의 입력 가중치를 0으로 고정합니다. 학생의 행동 결정망과 이력 인코더는 계속 명령을 받습니다.</p>
   <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
   <div class="canvas" tabindex="0" role="region" aria-label="BC · PPO 구조도">
   <svg viewBox="0 0 1000 312" role="img" aria-labelledby="residual-title residual-desc">
-    <desc id="residual-desc">먼저 시뮬레이션에서 MPC 참조표를 사용하는 잔차 정책을 학습합니다. 후속 학습을 시작할 때 이 정책을 두 벌로 복사해 하나는 교사로 고정하고 다른 하나는 계속 갱신합니다. 행동 복제 가중치를 0까지 줄인 뒤에도 참조표는 유지합니다. 실기에서는 추정기와 이력 인코더, 정책과 참조표가 관절 목표를 만듭니다. 고정 교사와 PPO 갱신은 학습에만 사용합니다.</desc>
+    <desc id="residual-desc">MPC 참조표로 학습한 기본 정책을 두 벌로 복사합니다. 교사는 고정하고 학생의 속도 추정기에서만 명령 세 성분의 입력 가중치를 0으로 고정합니다. 학생의 행동 결정망과 이력 인코더는 계속 명령을 받습니다. 행동 복제 가중치를 0까지 줄인 뒤에도 참조표는 유지합니다. 실기에서는 추정기와 이력 인코더, 정책과 참조표가 관절 목표를 만듭니다. 고정 교사와 PPO 갱신은 학습에만 사용합니다.</desc>
     <defs><marker id="residual-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
     <path class="wire" d="M231 82H269" marker-end="url(#residual-arrow)"/>
     <path class="wire" d="M481 82H519" marker-end="url(#residual-arrow)"/>
@@ -466,9 +474,10 @@
   </svg></div>
   <div class="hint">┄┄▶　갱신한 정책 가중치 반영</div>
   <p class="note"><b>실행 시 남는 부분</b>행동 복제 가중치를 0까지 줄인 뒤에도 참조표는 유지합니다. 실기에서는 추정기와 이력 인코더, 정책과 참조표가 관절 목표를 만듭니다. 고정 교사와 PPO 갱신은 학습에만 사용합니다.</p>
+  <a href="#rl-h">기본 정책과 후속 정책의 추론 구조 비교 →</a>
 </section>
 <section id="measured" class="map" aria-labelledby="measured-title">
-  <div class="kicker">05　/　REAL DATA<span class="badge">표본 방식은 모의 평가 · 위상 방식은 실험 단계</span></div>
+  <div class="kicker">05　/　REAL DATA<span class="badge">A · 모의 평가 완료　/ B · 학습 실험</span></div>
   <h2 id="measured-title">실제 보행의 어느 순간과 비교할까?</h2>
   <p>같은 전진 명령에도 발을 딛는 자세와 드는 자세가 섞여 있습니다. 같은 기본 정책에서 출발해 실측 자세를 선택하는 기준만 바꾼 두 실험을 비교합니다.</p>
   <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
@@ -494,7 +503,7 @@
     </g>
     <g transform="translate(625 82)" text-anchor="middle">
       <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
-      <text y="-4">실험 A · 최근접</text><text y="18" class="sub">같은 명령의 자세 표본</text>
+      <text y="-4">A · 최근접 표본</text><text y="18" class="sub">같은 명령의 자세 표본</text>
     </g>
     <g transform="translate(875 82)" text-anchor="middle">
       <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
@@ -510,7 +519,7 @@
     </g>
     <g transform="translate(625 228)" text-anchor="middle">
       <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
-      <text y="-4">실험 B · 위상 평균</text><text y="18" class="sub">명령과 위상별 평균 자세</text>
+      <text y="-4">B · 위상 평균</text><text y="18" class="sub">명령과 위상별 평균 자세</text>
     </g>
     <g transform="translate(875 228)" text-anchor="middle">
       <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--hw)" fill="var(--hw-soft)"/>
@@ -519,15 +528,16 @@
   </svg></div>
   <div class="hint">┄┄▶　두 실험에서 비교할 현재 상태</div>
   <p class="note"><b>두 방식의 공통 조건</b>기록과 명령이 일치할 때만 실측 자세 보상을 적용합니다. A와 B는 별개의 학습 실험입니다. 위상을 맞추면 발을 드는 타이밍을 구별할 수 있지만 실제 접촉 시점이 달라질 때 오히려 불리할 수 있습니다.</p>
+  <a href="#rl-h">기본 정책과 후속 정책의 추론 구조 비교 →</a>
 </section>
 <section id="validation" class="map" aria-labelledby="validation-title">
-  <div class="kicker">06　/　SIM TO REAL<span class="badge">기본 정책 실기 시험 · 후속 정책은 별도 평가</span></div>
+  <div class="kicker">06　/　SIM TO REAL<span class="badge">실기 시험은 기본 정책에 한정</span></div>
   <h2 id="validation-title">시뮬레이션에서 실기까지 무엇을 대조할까?</h2>
   <p>정지 명령 뒤 로봇이 다시 뒤로 움직인 사례를 추적했습니다. 배포 코드의 계산 오차, 시뮬레이션 모델의 차이, 실제 로봇에서의 추정 오차를 나눠 확인합니다.</p>
   <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
   <div class="canvas" tabindex="0" role="region" aria-label="실기 검증 구조도">
   <svg viewBox="0 0 1000 312" role="img" aria-labelledby="validation-title validation-desc">
-    <desc id="validation-desc">정지 명령 뒤 로봇이 다시 뒤로 움직인 사례를 추적했습니다. 배포 코드의 계산 오차, 시뮬레이션 모델의 차이, 실제 로봇에서의 추정 오차를 나눠 확인합니다. 정지 명령 시점부터의 순변위와 최대 전진 지점에서 되돌아온 거리를 별도로 봅니다. 속도 추정기에 명령을 넣지 않는 실험도 진행했지만, 추정기가 복귀의 원인이었다고 단정할 근거는 아직 부족합니다.</desc>
+    <desc id="validation-desc">정지 명령 뒤 로봇이 다시 뒤로 움직인 사례를 추적했습니다. 배포 코드의 계산 오차, 시뮬레이션 모델의 차이, 실제 로봇에서의 추정 오차를 나눠 확인합니다. 정지 명령 시점부터의 순변위와 최대 전진 지점에서 되돌아온 거리를 별도로 봅니다. 속도 추정기의 명령 입력 가중치를 0으로 고정했지만, 추정기가 복귀의 원인이었다고 단정할 근거는 아직 부족합니다.</desc>
     <defs><marker id="validation-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink-2)"/></marker></defs>
     <path class="wire" d="M231 82H269" marker-end="url(#validation-arrow)"/>
     <path class="wire" d="M481 82H519" marker-end="url(#validation-arrow)"/>
@@ -547,7 +557,7 @@
     </g>
     <g transform="translate(625 82)" text-anchor="middle">
       <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--plan)" fill="var(--plan-soft)"/>
-      <text y="-4">MuJoCo 평가</text><text y="18" class="sub">실제 제어 코드와 구동 모델</text>
+      <text y="-4">MuJoCo 평가</text><text y="18" class="sub">C++ 코드와 구동기 모델</text>
     </g>
     <g transform="translate(875 82)" text-anchor="middle">
       <rect x="-104" y="-35" width="208" height="70" rx="10" stroke="var(--exec)" fill="var(--exec-soft)"/>
@@ -571,7 +581,8 @@
     </g>
   </svg></div>
   <div class="hint">┄┄▶　보완한 모델로 재평가</div>
-  <p class="note"><b>정지 응답을 읽는 법</b>정지 명령 시점부터의 순변위와 최대 전진 지점에서 되돌아온 거리를 별도로 봅니다. 속도 추정기에 명령을 넣지 않는 실험도 진행했지만, 추정기가 복귀의 원인이었다고 단정할 근거는 아직 부족합니다.</p>
+  <p class="note"><b>정지 응답을 읽는 법</b>정지 명령 시점부터의 순변위와 최대 전진 지점에서 되돌아온 거리를 별도로 봅니다. 속도 추정기의 명령 입력 가중치를 0으로 고정했지만, 추정기가 복귀의 원인이었다고 단정할 근거는 아직 부족합니다.</p>
+  <a href="#rl-h">기본 정책과 후속 정책의 추론 구조 비교 →</a>
 </section>
 
 <div class="chapter">
@@ -899,12 +910,19 @@
 <section class="fig" aria-labelledby="rl-h">
   <div class="fighead">
     <h2 id="rl-h">RL 보행 정책 · MPC 참조 + 잔차</h2>
-    <p class="hint">직접 설계하고 구현한 MPC 참조 기반 정책입니다. 기본 정책으로 실기 보행을 시험했고, 실측 데이터를 활용한 후속 실험은 아래 표에 따로 표시했습니다.</p>
+    <p class="hint">정책을 선택하면 파란 글씨로 표시한 추정기 입력, 학습 방식과 검증 범위가 바뀝니다.</p>
   </div>
+  <div class="variants" role="group" aria-label="보행 정책 비교">
+    <button type="button" aria-pressed="true" aria-controls="rlpol variant-info">기본 정책</button>
+    <button type="button" aria-pressed="false" aria-controls="rlpol variant-info">A · 최근접 표본</button>
+    <button type="button" aria-pressed="false" aria-controls="rlpol variant-info">B · 위상 평균</button>
+  </div>
+  <p id="variant-info" aria-live="polite">기본 정책은 현재 관측 59개를 속도 추정기에 전달합니다. 실기 시험에서 정지 명령 후 뒤로 움직이는 현상을 관찰했습니다.</p>
+  <span class="mobiletip">구조도를 좌우로 밀어 보세요.</span>
   <div class="figwrap">
   <svg class="arch" id="rlpol" viewBox="0 0 1000 800" role="img" aria-labelledby="rl-t rl-d">
     <title id="rl-t">MPC 참조 기반 RL 보행 정책 구성도</title>
-    <desc id="rl-d">같은 제어기의 Convex MPC 를 sim 에서 명령 격자와 위상별로 돌려 참조 표를 오프라인으로 만든다. 실행 때는 제어기 안 RL 모드가 50 Hz 로 관측과 10 프레임 이력을 RMA 정책 망에 넣는다. 속도 추정기가 몸통 속도를, 이력 인코더가 물리량을 추정하고, actor 가 관측과 두 추정값으로 잔차를 낸다. 지금 명령과 다음 틱 위상으로 참조 표를 조회한 값에 잔차를 더해 관절 범위로 자른 위치 목표가 공유메모리를 거쳐 드라이버 PD 로 간다. 서기, 비상 정지, 상태추정, 통신은 기존 제어기가 맡는다. 학습은 Isaac 에서 속도 추종과 MPC 참조 추종 보상으로 PPO 를 돌리고, 추정기와 이력 인코더는 실제 값으로 지도학습한다. 내보낸 파일은 C++ 검산과 실물 플랜트 판정 sim 을 거쳐 실기로 간다. 기본 정책으로 실기 보행을 시험했다.</desc>
+    <desc id="rl-d">현재 관측으로 몸통 속도를 추정하고 10프레임 이력으로 물리 특성을 추정한다. 후속 정책은 속도 추정기에서만 명령 입력 가중치를 0으로 고정한다. 행동 결정망은 현재 관측과 두 추정값으로 잔차를 출력한다. 다음 위상 구간에서 명령축별로 선형 보간한 기준각에 잔차를 더해 관절 목표를 만든다. 실기 시험은 기본 정책에서 진행했다.</desc>
     <defs><marker id="rl-ma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker><marker id="rl-ms" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah-st" d="M0,0 L10,5 L0,10 z"/></marker><marker id="rl-mh" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="ah-hw" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 
     <!-- 위: 명령 · MPC 참조 만들기(오프라인) -->
@@ -915,13 +933,13 @@
 
     <rect class="bx k-plan" x="300" y="14" width="196" height="72" rx="9"/>
     <text class="t c-plan" x="314" y="36">Convex MPC</text>
-    <text class="s" x="314" y="58">같은 제어기를 sim 에서</text>
-    <text class="s" x="314" y="77">명령 격자 × 위상으로 실행</text>
+    <text class="s" x="314" y="58">MuJoCo에서 보행 기록</text>
+    <text class="s" x="314" y="77">명령별 보행 주기 정렬</text>
 
     <rect class="bx k-cmd" x="536" y="14" width="228" height="72" rx="9"/>
-    <text class="t c-cmd" x="550" y="36">참조 표 θ*(명령, 위상)</text>
-    <text class="s" x="550" y="58">τff 까지 위치 목표로 환산</text>
-    <text class="s" x="550" y="77">오프라인 · 파일 하나로 배포</text>
+    <text class="t c-cmd" x="550" y="36">MPC 참조표 θ*</text>
+    <text class="s" x="550" y="58">τff 포함 등가 위치로 환산</text>
+    <text class="s" x="550" y="77">명령축별 값 · 위상 구간</text>
 
     <!-- 묶음 -->
     <rect class="grp" x="14" y="104" width="760" height="366" rx="12"/>
@@ -931,36 +949,36 @@
 
     <!-- 관측 · 이력 -->
     <rect class="bx k-est" x="28" y="140" width="172" height="250" rx="9"/>
-    <text class="t c-est" x="40" y="162">관측 · 한 틱</text>
+    <text class="t c-est" x="40" y="162">현재 관측 · 59차원</text>
     <text class="s" x="40" y="186">중력 방향</text><text class="m" x="188" y="186" text-anchor="end">3</text><text class="s" x="40" y="208">자이로</text><text class="m" x="188" y="208" text-anchor="end">3</text><text class="s" x="40" y="230">관절 각도</text><text class="m" x="188" y="230" text-anchor="end">16</text><text class="s" x="40" y="252">관절 속도</text><text class="m" x="188" y="252" text-anchor="end">16</text><text class="s" x="40" y="274">직전 행동</text><text class="m" x="188" y="274" text-anchor="end">16</text><text class="s" x="40" y="296">명령</text><text class="m" x="188" y="296" text-anchor="end">3</text><text class="s" x="40" y="318">위상 sin · cos</text><text class="m" x="188" y="318" text-anchor="end">2</text>
-    <text class="s" x="40" y="350">몸통 속도·위치는 없음</text>
-    <text class="s" x="40" y="370">(추정은 망 안에서)</text>
+    <text class="s" x="40" y="350">몸통 선속도·위치 제외</text>
+    <text class="s" x="40" y="370">망에서 선속도 추정</text>
 
     <rect class="bx k-est" x="218" y="214" width="82" height="96" rx="9"/>
     <text class="t c-est" x="230" y="236">이력</text>
-    <text class="s" x="230" y="258">10 프레임</text>
-    <text class="s" x="230" y="278">틱마다</text>
-    <text class="s" x="230" y="298">밀어 넣기</text>
+    <text class="s" x="230" y="258">10프레임</text>
+    <text class="s" x="230" y="278">현재 포함</text>
+    <text class="s" x="230" y="298">매번 갱신</text>
 
     <!-- 정책 망 (RMA) -->
     <rect class="bx k-plan" x="318" y="140" width="250" height="250" rx="9"/>
     <text class="t c-plan" x="330" y="162">정책 망 (RMA)</text>
     <rect class="sb" x="330" y="174" width="226" height="56" rx="7"/>
-    <text class="t2" x="342" y="196">속도 추정기 · MLP</text>
-    <text class="s" x="342" y="218">지금 관측 → 몸통 속도 v̂</text>
+    <text class="t2" x="342" y="196">속도 추정기 · MLP → 선속도</text>
+    <text class="s" x="342" y="218" data-field="est">현재 관측 · 명령 포함</text>
     <rect class="sb" x="330" y="240" width="226" height="66" rx="7"/>
-    <text class="t2" x="342" y="260">이력 인코더 · 1D conv</text>
-    <text class="s" x="342" y="280">이력 → 물리량 추정 ẑ</text>
-    <text class="s" x="342" y="298">질량·마찰·지연·강성 등</text>
+    <text class="t2" x="342" y="260">이력 인코더</text>
+    <text class="s" x="342" y="280">MLP → 1D Conv → MLP</text>
+    <text class="s" x="342" y="298">물리 특성 추정 · 20차원</text>
     <rect class="sb" x="330" y="316" width="226" height="62" rx="7"/>
-    <text class="t2" x="342" y="337">actor · MLP</text>
-    <text class="s" x="342" y="360">[관측, v̂, ẑ] → 잔차 a</text>
+    <text class="t2" x="342" y="337">Actor · MLP → 16축 잔차</text>
+    <text class="s" x="342" y="360">관측(명령 포함) + 두 추정값</text>
 
     <!-- 참조 조회 · 합 · 목표 -->
     <rect class="bx k-cmd" x="588" y="150" width="176" height="66" rx="9"/>
     <text class="t c-cmd" x="600" y="172">참조 조회</text>
-    <text class="s" x="600" y="192">지금 명령 · 다음 틱 위상</text>
-    <text class="s" x="600" y="209">표에서 보간</text>
+    <text class="s" x="600" y="192">다음 위상 구간 선택</text>
+    <text class="s" x="600" y="209">명령축별 선형 보간</text>
 
     <rect class="bx k-plan" x="588" y="250" width="70" height="66" rx="9"/>
     <text class="t c-plan" x="600" y="272">잔차</text>
@@ -975,7 +993,7 @@
 
     <rect class="bx k-neu off" x="620" y="404" width="144" height="50" rx="8"/>
     <text class="t2" x="632" y="424">hip 예압 (선택)</text>
-    <text class="s" x="632" y="444">실기 처짐 보정 상수</text>
+    <text class="s" x="632" y="444">RL 기본값은 꺼짐</text>
 
     <!-- 제어기 셸 -->
     <rect class="sb" x="798" y="48" width="174" height="96" rx="7"/>
@@ -985,15 +1003,22 @@
     <text class="s" x="810" y="132">RL 은 보행 모드만</text>
     <rect class="bx k-hw" x="798" y="330" width="174" height="60" rx="9"/>
     <text class="t c-hw" x="812" y="352">드라이버 PD</text>
-    <text class="s" x="812" y="374">학습과 같은 게인으로 추종</text>
+    <text class="s" x="812" y="374">배포 사양의 기준 게인</text>
     <rect class="bx k-hw" x="798" y="404" width="174" height="56" rx="9"/>
     <text class="t c-hw" x="812" y="426">로봇 · 센서</text>
     <text class="s" x="812" y="447">IMU · 엔코더</text>
 
+    <rect class="sb" x="798" y="164" width="174" height="120" rx="7"/>
+    <text class="t2" x="810" y="186">PD 게인 적용</text>
+    <text class="s" x="810" y="210">학습 · 게인 무작위화</text>
+    <text class="s" x="810" y="232">배포 · 축별 기준값</text>
+    <text class="s" x="810" y="254">구동계에 맞게 변환</text>
     <!-- 신호 -->
     <path class="a" d="M496 50 H534" marker-end="url(#rl-ma)"/><text class="lab ls" x="515" y="42" text-anchor="middle">기록</text>
     <path class="a" d="M114 86 V138" marker-end="url(#rl-ma)"/><text class="lab" x="122" y="118">명령</text>
     <path class="a" d="M676 86 V148" marker-end="url(#rl-ma)"/><text class="lab" x="684" y="118">표</text>
+    <text class="lab" x="259" y="192" text-anchor="middle" data-field="route">명령 포함</text>
+    <text class="lab" x="259" y="339" text-anchor="middle">명령 유지</text>
     <path class="a" d="M200 202 H328" marker-end="url(#rl-ma)"/>
     <path class="a" d="M200 262 H216" marker-end="url(#rl-ma)"/>
     <path class="a" d="M300 272 H328" marker-end="url(#rl-ma)"/>
@@ -1009,25 +1034,25 @@
 
     <!-- 학습 때만 -->
     <rect class="grp off" x="14" y="504" width="972" height="146" rx="10"/>
-    <text class="gl" x="28" y="526">학습 때만 · Isaac · 로봇 여러 대 병렬</text>
+    <text class="gl" x="28" y="526">학습 전용 · Isaac Lab 병렬 환경</text>
     <rect class="sb" x="28" y="536" width="300" height="104" rx="7"/>
     <text class="t2" x="40" y="558">보상</text>
-    <text class="s" x="40" y="580">속도 추종 (전진 · 옆 · 회전)</text>
-    <text class="s" x="40" y="600">+ MPC 참조 추종: 관절·목표·발·접촉·몸</text>
-    <text class="s" x="40" y="620">+ 걸음 창 − 자세·토크·미끄럼 벌점</text>
+    <text class="s" x="40" y="580">속도 추종 · 자세와 미끄럼 평가</text>
+    <text class="s" x="40" y="600">MPC 참조 추종 · 관절과 발 접촉</text>
+    <text class="s" x="40" y="620" data-field="reward">실측 자세 보상 없음</text>
     <rect class="sb" x="340" y="536" width="300" height="104" rx="7"/>
-    <text class="t2" x="352" y="558">학습 · PPO</text>
-    <text class="s" x="352" y="580">critic 만 특권 관측 (실제 속도·물리량)</text>
-    <text class="s" x="352" y="600">추정기 = 실제 몸통 속도로 지도학습</text>
-    <text class="s" x="352" y="620">이력 인코더 = 실제 물리량으로 지도학습</text>
+    <text class="t2" x="352" y="558" data-field="method">학습 · PPO</text>
+    <text class="s" x="352" y="580">가치망은 추가 상태를 사용</text>
+    <text class="s" x="352" y="600">속도 추정기 · 모의 선속도로 지도학습</text>
+    <text class="s" x="352" y="620">이력 인코더 · 물리 파라미터로 지도학습</text>
     <rect class="sb" x="652" y="536" width="320" height="104" rx="7"/>
-    <text class="t2" x="664" y="558">무작위화 · 실물 플랜트 기준</text>
+    <text class="t2" x="664" y="558">학습 조건 무작위화</text>
     <text class="s" x="664" y="580">구동 채널: 벨트 탄성 · 감쇠 · 로터 관성</text>
     <text class="s" x="664" y="600">질량 · 무게중심 · 하중 비례 마찰</text>
-    <text class="s" x="664" y="620">게인 · 토크 한계 · 행동 지연 · 밀기</text>
+    <text class="s" x="664" y="620">PD 게인 · 토크 한계 · 지연 · 외란</text>
 
-    <!-- 검증 · 배포 -->
-    <text class="gl" x="28" y="668">검증 · 배포</text>
+    <!-- 검증 절차 · 선택한 정책의 진행 단계는 오른쪽에 표시 -->
+    <text class="gl" x="28" y="668">검증 절차 · 선택한 정책의 진행 단계는 오른쪽에 표시</text>
     <rect class="bx k-neu" x="28" y="676" width="210" height="70" rx="9"/>
     <text class="t2" x="40" y="698">내보내기</text>
     <text class="s" x="40" y="720">가중치 · 시험 벡터 · 참조 표</text>
@@ -1036,13 +1061,13 @@
     <text class="s" x="280" y="720">순전파 · 좌표 변환 · 참조 조회</text>
     <text class="s" x="280" y="738">학습 쪽 결과와 대조</text>
     <rect class="bx k-est" x="518" y="676" width="230" height="70" rx="9"/>
-    <text class="t2 c-est" x="530" y="698">판정 sim</text>
-    <text class="s" x="530" y="720">MuJoCo 실물 플랜트 + 실제 C++</text>
+    <text class="t2 c-est" x="530" y="698">MuJoCo 평가</text>
+    <text class="s" x="530" y="720">구동기 모델 + 실제 C++ 코드</text>
     <text class="s" x="530" y="738">명령 구간별 추종 · 넘어짐 · 포화</text>
     <rect class="bx k-hw" x="778" y="676" width="194" height="70" rx="9"/>
-    <text class="t2 c-hw" x="790" y="698">실기</text>
-    <text class="s" x="790" y="720">같은 제어기 · RL 모드</text>
-    <text class="s" x="790" y="738">기본 정책 보행 시험</text>
+    <text class="t2 c-hw" x="790" y="698">확인 범위</text>
+    <text class="s" x="790" y="720" data-field="stage">기본 정책 · 실기 시험</text>
+    <text class="s" x="790" y="738" data-field="result">정지 후 복귀 관찰</text>
     <path class="a" d="M238 711 H266" marker-end="url(#rl-ma)"/>
     <path class="a" d="M488 711 H516" marker-end="url(#rl-ma)"/>
     <path class="a" d="M748 711 H776" marker-end="url(#rl-ma)"/>
@@ -1056,9 +1081,9 @@
   </svg>
   </div>
   <ul class="amp-notes">
-    <li><b>기준 동작 = 제어기 자신.</b> 손으로 만든 시범이나 개 모션 대신, 같은 로봇의 Convex MPC 가 명령마다 낸 관절 목표를 표로 만들어 행동 기준으로 씁니다. 그래서 전진·옆·회전 명령을 한 정책이 다룹니다.</li>
-    <li><b>안 보이는 상태는 망 안에서 추정.</b> 몸통 속도는 추정기가, 질량·마찰·지연·강성 같은 물리량은 이력 인코더가 시뮬레이터의 값을 정답으로 지도학습해 actor 에 넘깁니다(RMA).</li>
-    <li><b>배포는 기존 제어기 안에서.</b> 정책을 C++ 로 옮겨 제어기의 RL 모드로 돌리고, 서기·비상 정지·상태추정은 기존 셸이 맡습니다. 내보낸 파일은 시험 벡터로 C++ 결과를 대조한 뒤 같은 제어기로 실물 플랜트 sim 에서 판정합니다. 기본 정책은 실기에서 명령 추종과 정지 응답을 점검했습니다.</li>
+    <li><b>두 가지 추정 경로</b><br>현재 관측에서 몸통 선속도를 추정합니다. 이력 인코더는 최근 10프레임에서 마찰과 탄성 등 물리 특성을 추정합니다. Actor는 두 추정값과 현재 관측으로 잔차를 정합니다.</li>
+    <li><b>위상은 선택하고 명령은 보간</b><br>관측에는 현재 위상을 넣고 참조표에서는 다음 정책 주기의 위상 구간을 고릅니다. 그 구간에서 전진·측방·선회 명령을 축별로 선형 보간해 기준각을 구합니다.</li>
+    <li><b>관절 목표와 구동</b><br>기준각에 배율을 적용한 잔차를 더하고 관절 범위로 제한합니다. 피드포워드 토크의 효과는 기준각에 반영했으므로 RL 실행 시 별도 토크 명령은 0입니다.</li>
   </ul>
 </section>
 
@@ -1069,15 +1094,16 @@
     <thead><tr><th>실험</th><th>정책이 배우는 내용</th><th>확인한 범위 · 2026년 12월 24일</th></tr></thead>
     <tbody>
       <tr><td>기본 정책</td><td>MuJoCo에서 MPC를 실행해 명령과 보행 위상별 기준각을 만듭니다. 정책은 기준각에 더할 잔차를 학습합니다.</td><td>실기 보행 시험. 정지 후 복귀와 명령 추종 오차가 관찰됐습니다.</td></tr>
-      <tr><td>실측 자세 표본</td><td>실기 MPC 로그에서 같은 명령에 해당하는 자세 중 현재 자세와 가장 가까운 표본을 찾아 보상합니다. 걸음 주기의 어느 순간인지는 묻지 않습니다.</td><td>C++ 추론 대조와 MuJoCo 평가. 실기 성능은 미확인입니다.</td></tr>
-      <tr><td>위상별 실측 평균</td><td>접촉 추정값에서 지지가 풀리는 시점을 기준으로 걸음 주기를 맞춥니다. 같은 명령과 위상의 평균 자세에 가까울수록 보상을 줍니다.</td><td>학습 실험 단계. 표본 방식 대비 개선 여부를 평가해야 합니다.</td></tr>
+      <tr><td>A · 최근접 표본</td><td>실기 MPC 로그에서 같은 명령에 해당하는 자세 중 현재 자세와 가장 가까운 표본을 찾아 보상합니다. 걸음 주기의 어느 순간인지는 묻지 않습니다.</td><td>C++ 추론 대조와 MuJoCo 평가. 실기 성능은 미확인입니다.</td></tr>
+      <tr><td>B · 위상 평균</td><td>접촉 추정값에서 지지가 풀리는 시점을 기준으로 걸음 주기를 맞춥니다. 같은 명령과 위상의 평균 자세에 가까울수록 보상을 줍니다.</td><td>학습 실험 단계. 표본 방식 대비 개선 여부를 평가해야 합니다.</td></tr>
     </tbody>
   </table></div>
+  <p class="hint">기본 정책과 A의 명령 입력 가중치는 내보낸 모델에서 확인했습니다. B의 구조는 학습 설정 기준입니다.</p>
   <h3>후속 학습에서 고정한 것과 바꾼 것</h3>
   <p>두 후속 실험 모두 기본 정책에서 시작합니다. 복사해 고정한 기본 정책이 행동 복제(BC)의 교사입니다. 학습 초반에만 교사와 출력이 비슷하도록 유도하고, 그 가중치를 점차 0으로 낮추면서 PPO로 정책을 갱신합니다. <b>실행 중에는 MPC 참조표가 계속 남습니다.</b> 실측 자세는 학습 보상을 계산할 때만 사용합니다.</p>
   <p>위상을 맞추면 발을 들어야 할 때 지지 자세를 골라도 높은 점수를 받는 문제를 줄일 수 있습니다. 반면 실제 접촉 시점이 달라지면 유효한 동작도 감점할 수 있습니다. 두 방식 모두 표본과 명령이 일치하는 구간에만 자세 보상을 적용합니다.</p>
   <h3>추정기와 정책을 구분하는 방법</h3>
-  <p>후속 정책에서는 속도 추정기에 들어가는 명령 입력을 가리고, 행동을 정하는 정책에는 명령을 그대로 전달했습니다. 추정기가 목표 속도를 실제 속도로 오인하는지 확인하기 위한 변경입니다. 정지 후 복귀 원인을 확정하려면 같은 명령에서 추정 속도, 독립적으로 측정한 몸통 속도, 관절 목표와 모드 전환을 시간순으로 대조해야 합니다.</p>
+  <p>두 후속 정책은 59차원 관측 형식을 유지하고 속도 추정기 첫 층에서 명령 세 성분에 연결된 가중치만 0으로 고정합니다. Actor, 이력 인코더와 참조표 조회는 계속 명령을 사용합니다. 추정기가 목표 속도를 실제 속도로 오인하는지 확인하기 위한 변경입니다. 정지 후 복귀 원인을 확정하려면 같은 명령에서 추정 속도, 독립적으로 측정한 몸통 속도, 관절 목표와 모드 전환을 시간순으로 대조해야 합니다.</p>
 </section>
 
 <section class="fig" aria-labelledby="amp-h">
@@ -1528,7 +1554,7 @@
     <text class="s" x="810" y="224">RL 은 보행 모드만</text>
     <rect class="bx k-hw" x="798" y="356" width="174" height="56" rx="9"/>
     <text class="t c-hw" x="812" y="378">드라이버 PD</text>
-    <text class="s" x="812" y="398">학습과 같은 게인</text>
+    <text class="s" x="812" y="398">드라이버 PD 추종</text>
     <rect class="bx k-hw" x="798" y="428" width="174" height="56" rx="9"/>
     <text class="t c-hw" x="812" y="450">로봇 · 센서</text>
     <text class="s" x="812" y="471">IMU · 엔코더</text>
@@ -1761,6 +1787,23 @@
 
 <script>
 (function(){
+  const switches = [...document.querySelectorAll('.variants button')];
+  const fields = [...document.querySelectorAll('#rlpol [data-field]')];
+  const info = document.getElementById('variant-info');
+  const baseline = Object.fromEntries(fields.map(el => [el.dataset.field, el.textContent]));
+  const common = {route:'명령 가중치 0',est:'명령 3성분의 가중치만 0 고정',method:'PPO + 초기 행동 복제(BC)'};
+  const versions = [
+    {...baseline,info:info.textContent},
+    {...common,reward:'실측 보상 · 같은 명령의 최근접 자세',stage:'A · C++ 대조 및 모의 평가',result:'실기 검증 전',
+      info:'A는 같은 명령에서 가장 가까운 실측 자세를 찾습니다. 속도 추정기에서만 명령의 직접 영향을 차단합니다. C++ 추론 대조와 MuJoCo 평가까지 진행했습니다.'},
+    {...common,reward:'실측 보상 · 같은 명령과 위상의 평균',stage:'B · 학습 실험',result:'개선 여부 미확인',
+      info:'B는 같은 명령과 위상에서 실측한 평균 자세를 사용합니다. A와 같은 기본 정책에서 출발합니다. 두 방식의 성능 차이와 실기 효과는 아직 확인하지 않았습니다.'}
+  ];
+  switches.forEach((button,i) => button.addEventListener('click', () => {
+    switches.forEach((item,j) => item.setAttribute('aria-pressed',String(i===j)));
+    fields.forEach(el => el.textContent = versions[i][el.dataset.field]);
+    info.textContent = versions[i].info;
+  }));
   const panels = Array.from(document.querySelectorAll('.map'));
   const links = Array.from(document.querySelectorAll('.index a'));
   function selectMap(id) {
