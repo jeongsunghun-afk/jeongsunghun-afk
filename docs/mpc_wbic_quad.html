@@ -1,0 +1,1401 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사족 보행 제어 · MPC, WBIC와 잔차 강화학습 | 정성훈</title>
+<style>
+  /* 레이아웃: 한 장짜리 엔지니어링 시트 — 머리말 → 구조도(주인공) → 그림과 연동되는 1분 설명 → 예상 질문 → 실기 문제 → 맡은 일 */
+  :root{
+    --paper:#f4f6f9; --sheet:#ffffff; --ink:#172031; --ink-2:#4f596b; --rule:#dde2ea;
+    --cmd:#0e7a78; --cmd-soft:#dff2f0;
+    --plan:#2d55c8; --plan-soft:#e7edfb;
+    --exec:#b66a08; --exec-soft:#f8ecda;
+    --est:#22805a; --est-soft:#e2f2ea;
+    --hw:#6a4bbf; --hw-soft:#eee9fa;
+    --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif;
+    --mono:"IBM Plex Mono","IBM Plex Sans KR",ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --paper:#0e1218; --sheet:#151a22; --ink:#e6eaf1; --ink-2:#9ba5b6; --rule:#28303c;
+      --cmd:#5ccfc8; --cmd-soft:#10302e; --plan:#8fa7ff; --plan-soft:#1b2442;
+      --exec:#f0b25a; --exec-soft:#33281a; --est:#62cf98; --est-soft:#14301f;
+      --hw:#b8a1ff; --hw-soft:#241e3b; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#0e1218; --sheet:#151a22; --ink:#e6eaf1; --ink-2:#9ba5b6; --rule:#28303c;
+    --cmd:#5ccfc8; --cmd-soft:#10302e; --plan:#8fa7ff; --plan-soft:#1b2442;
+    --exec:#f0b25a; --exec-soft:#33281a; --est:#62cf98; --est-soft:#14301f;
+    --hw:#b8a1ff; --hw-soft:#241e3b; color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:40px 64px}
+
+  header.top{display:grid;gap:10px;margin-bottom:26px}
+  .eyebrow{margin:0;font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--ink-2)}
+  h1{margin:0;font-size:clamp(26px,3.6vw,36px);line-height:1.15;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+  .thesis{margin:0;max-width:66ch;font-size:16px;color:var(--ink-2)}
+  .facts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0;padding:0;list-style:none}
+  .facts li{font-family:var(--mono);font-size:12.5px;padding:5px 11px;border:1px solid var(--rule);border-radius:999px;background:var(--sheet)}
+  .facts b{font-weight:600}
+
+  section{margin-top:40px}
+  h2{margin:0 0 12px;font-size:20px;font-weight:650;letter-spacing:-.005em;text-wrap:balance}
+
+  .fig{margin-top:0;background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:16px}
+  .fighead{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+  .fighead h2{margin:0}
+  .hint{margin:0;font-size:13px;color:var(--ink-2)}
+  .figwrap{overflow-x:auto}
+  .figwrap svg{display:block;width:100%;min-width:860px;height:auto}
+
+  /* 구조도 */
+  .arch text{font-family:var(--sans);font-size:12px;fill:var(--ink)}
+  .arch .t{font-size:14px;font-weight:650}
+  .arch .t2{font-size:12.5px;font-weight:600}
+  .arch .s{fill:var(--ink-2)}
+  .arch .m{font-family:var(--mono);font-size:11.5px}
+  .arch .sub{font-size:9px}
+  .arch .grp{fill:var(--paper);stroke:var(--rule);stroke-width:1.2}
+  .arch .gl{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.04em;fill:var(--ink-2)}
+  .arch .bx{stroke-width:1.4}
+  .arch .k-cmd{fill:var(--cmd-soft);stroke:var(--cmd)}
+  .arch .k-plan{fill:var(--plan-soft);stroke:var(--plan)}
+  .arch .k-exec{fill:var(--exec-soft);stroke:var(--exec)}
+  .arch .k-est{fill:var(--est-soft);stroke:var(--est)}
+  .arch .k-hw{fill:var(--hw-soft);stroke:var(--hw)}
+  .arch .k-neu{fill:var(--sheet);stroke:var(--ink-2)}
+  .arch .sb{fill:var(--sheet);stroke:var(--rule);stroke-width:1}
+  .arch .c-cmd{fill:var(--cmd)} .arch .c-plan{fill:var(--plan)} .arch .c-exec{fill:var(--exec)}
+  .arch .c-est{fill:var(--est)} .arch .c-hw{fill:var(--hw)}
+  .arch .rt text{font-family:var(--mono);font-size:10.5px;font-weight:600;fill:var(--sheet)}
+  .arch .r-cmd rect{fill:var(--cmd)} .arch .r-plan rect{fill:var(--plan)} .arch .r-exec rect{fill:var(--exec)}
+  .arch .r-est rect{fill:var(--est)} .arch .r-neu rect{fill:var(--ink-2)} .arch .r-hw rect{fill:var(--hw)}
+  .arch .num circle{fill:var(--ink)}
+  .arch .num text{font-family:var(--mono);font-size:11px;font-weight:600;fill:var(--sheet)}
+  .arch .a{fill:none;stroke:var(--ink-2);stroke-width:1.6}
+  .arch .a-st{fill:none;stroke:var(--est);stroke-width:1.6;stroke-dasharray:5 4}
+  .arch .a-hw{fill:none;stroke:var(--hw);stroke-width:2.6}
+  .arch .ah{fill:var(--ink-2)} .arch .ah-st{fill:var(--est)} .arch .ah-hw{fill:var(--hw)}
+  .arch .lab{font-family:var(--mono);font-size:11px;fill:var(--ink-2);paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+  .arch .lab.ls{stroke:var(--sheet)}
+  .arch .pic polyline{fill:none;stroke:var(--hw);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .arch .pic .body{fill:var(--hw-soft);stroke:var(--hw);stroke-width:1.5}
+  .arch .pic .jt{fill:var(--hw)}
+  .arch .pic .gnd{stroke:var(--ink-2);stroke-width:1.2}
+  .arch [data-steps]{transition:opacity .2s ease}
+  .arch.focus [data-steps]{opacity:.14}
+  .arch.focus [data-steps].on{opacity:1}
+
+  /* 1분 설명 */
+  .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+  .steps li{min-width:0}
+  .step{width:100%;height:100%;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--sheet);color:var(--ink);font:inherit;cursor:pointer}
+  .step .no{grid-row:span 2;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--sheet);font-family:var(--mono);font-size:12px;font-weight:600;display:grid;place-items:center;margin-top:1px}
+  .step .what{font-weight:650}
+  .step .say{grid-column:2;font-size:13.5px;line-height:1.55;color:var(--ink-2)}
+  .step:hover{border-color:var(--ink-2)}
+  .step[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  .step:focus-visible{outline:2px solid var(--plan);outline-offset:2px}
+  .step.all .no{background:transparent;color:var(--ink);border:1px solid var(--ink-2)}
+
+  /* 예상 질문 */
+  .qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+  .q{min-width:0;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+  .q h3{margin:0 0 6px;font-size:15px;font-weight:650;text-wrap:balance}
+  .q p{margin:0;font-size:14px;color:var(--ink-2)}
+
+  /* 실기 문제 */
+  .tbl{overflow-x:auto;border:1px solid var(--rule);border-radius:12px;background:var(--sheet)}
+  table{border-collapse:collapse;width:100%;min-width:680px;font-size:14px}
+  th{text-align:left;font-size:12px;letter-spacing:.06em;color:var(--ink-2);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--rule);background:var(--paper)}
+  td{padding:11px 14px;border-bottom:1px solid var(--rule);vertical-align:top;line-height:1.55}
+  tr:last-child td{border-bottom:0}
+  td:first-child{font-weight:600;white-space:nowrap}
+
+  /* 맡은 일 */
+  .role{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+  .role > div{min-width:0;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+  .role h3{margin:0 0 8px;font-size:12px;font-family:var(--mono);letter-spacing:.08em;color:var(--ink-2);font-weight:600}
+  .role ul{margin:0;padding-left:18px}
+  .role li{margin:3px 0}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0 !important;list-style:none}
+  .chips li{margin:0;font-family:var(--mono);font-size:12.5px;padding:4px 9px;border-radius:7px;background:var(--paper);border:1px solid var(--rule)}
+  @media (max-width:760px){.role{grid-template-columns:1fr}}
+
+  footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--rule);font-size:13px;color:var(--ink-2)}
+  @media (prefers-reduced-motion: reduce){.arch [data-steps]{transition:none}}
+  /* AMP 학습 구성 그림 (11-18 추가) */
+  section + .fig{margin-top:40px}
+  .arch .off{stroke-dasharray:5 4}
+  .arch .dim{opacity:.75}
+  .arch .a-off{fill:none;stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:2 4}
+  .amp-notes{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+  .amp-notes li{min-width:0;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.55;color:var(--ink-2)}
+  .amp-notes b{color:var(--ink);font-weight:650}
+  /* 정책 MLP 상세 그림 (11-20 추가) */
+  .fig h3.subfig{margin:24px 0 4px;font-size:16px;font-weight:650;text-wrap:balance}
+  .fig .hint.sub{margin:0 0 8px}
+  .arch .nn line{stroke:var(--plan);stroke-width:.7;opacity:.35}
+  .arch .nn circle{fill:var(--sheet);stroke:var(--plan);stroke-width:1.3}
+  .arch .nn .nnin{fill:var(--plan-soft);stroke:var(--plan);stroke-width:1.3}
+  /* 제어 수식 (11-18 추가) */
+  .eqs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .eqcard{min-width:0;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+  .eqcard.wide{grid-column:1/-1}
+  .eqcard h3{margin:0 0 4px;font-size:15px;font-weight:650;display:flex;align-items:center;gap:8px;text-wrap:balance}
+  .eqcard h3 .no{flex:none;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--sheet);font-family:var(--mono);font-size:11.5px;font-weight:600;display:grid;place-items:center}
+  .eq{font-family:var(--mono);font-size:13.5px;line-height:1.85;background:var(--paper);border:1px solid var(--rule);border-radius:9px;padding:8px 12px;margin:8px 0 0;overflow-x:auto;white-space:nowrap}
+  .eq sub,.eq sup{font-size:.72em}
+  .eq .lbl{color:var(--ink-2);font-size:12px}
+  .eqtag{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;padding:1px 8px;border-radius:5px}
+  .eqtag.soft{color:var(--plan);background:var(--plan-soft)}
+  .eqtag.hard{color:var(--exec);background:var(--exec-soft)}
+  .eqtag.out{color:var(--est);background:var(--est-soft)}
+  .eqnote{margin:8px 0 0;font-size:13.5px;line-height:1.6;color:var(--ink-2)}
+  .eqcard .tbl{margin-top:8px}
+  .eqcard .tbl table{min-width:0;font-size:13.5px}
+  .eqcard .tbl td{padding:7px 10px}
+  @media (max-width:760px){.eqs{grid-template-columns:1fr}}
+  nav{display:flex;gap:8px 18px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:15px;margin-top:8px}
+  nav a{color:var(--plan);font-size:14px;font-weight:600;text-underline-offset:4px}
+  h2{scroll-margin-top:16px}
+  .study{line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
+  .study b{color:var(--cmd)}
+  .study td{min-width:140px;vertical-align:top}
+  .study td:nth-child(2){min-width:300px}
+  @media print{.figwrap svg,table{min-width:0} .figwrap,tr{break-inside:avoid} nav{display:none}}
+</style></head><body>
+
+<div class="wrap">
+<header class="top">
+  <p class="eyebrow">정성훈 · 제어 소프트웨어 포트폴리오</p>
+  <h1>사족 보행 제어 · MPC, WBIC와 잔차 강화학습</h1>
+  <p class="thesis">16자유도 사족 로봇의 보행 제어기를 모델 기반(Convex MPC + WBIC)으로 설계하고, 실시간 C++ 로 구현해 EtherCAT·CAN-FD 실기에서 검증했습니다. 같은 제어기로 만든 보행을 기준으로 강화학습 정책이 관절별 보정량을 결정하도록 설계했습니다.</p>
+  <ul class="facts">
+    <li><b>1 kHz</b> 전신 제어 루프</li>
+    <li><b>50 Hz</b> 볼록 MPC · 별도 스레드</li>
+    <li><b>16축</b> EtherCAT → CAN-FD</li>
+    <li>드라이버 PD 추종</li>
+  </ul>
+  <nav aria-label="바로가기">
+    <a href="#fig-h">제어 구조</a><a href="#talk-h">1분 설명</a><a href="#pr-h">실기 문제</a>
+    <a href="#rl-h">잔차 RL</a><a href="#study">학습과 검증</a><a href="#amp-h">팀 정책</a>
+    <a href="#mq-h">소형 사족</a><a href="#gz-h">시선 제어</a>
+  </nav>
+</header>
+
+<section class="fig" aria-labelledby="fig-h">
+  <div class="fighead">
+    <h2 id="fig-h">한 장 구조도</h2>
+    <p class="hint">아래 단계를 누르거나 ← → 키로 넘기면 그 단계의 블록만 밝게 보입니다.</p>
+  </div>
+  <div class="figwrap">
+  <svg class="arch" id="arch" viewBox="0 0 1000 560" role="img" aria-labelledby="arch-t arch-d">
+    <title id="arch-t">사족 보행 제어기 구조도</title>
+    <desc id="arch-d">조종 앱·내비게이션·RL 정책의 명령이 실시간 리눅스 제어기로 들어가 Convex MPC(50 Hz)와 WBIC(1 kHz)를 거쳐 관절 명령이 되고, 공유메모리·EtherCAT·MCU·CAN-FD 를 지나 모터 드라이버 16개가 PD 로 추종한다. 엔코더와 IMU 는 같은 길로 돌아와 상태추정으로 들어간다.</desc>
+    <defs>
+      <marker id="m-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="m-s" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah-st" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="m-h" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="ah-hw" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>
+
+    <!-- 묶음 -->
+    <rect class="grp" x="20" y="10" width="740" height="80" rx="12"/>
+    <text class="gl" x="34" y="25">상위 명령</text>
+    <rect class="grp" x="20" y="120" width="740" height="354" rx="12"/>
+    <text class="gl" x="518" y="141" text-anchor="middle">제어기 · 실시간 리눅스 · 1 kHz 루프</text>
+    <rect class="grp" x="800" y="10" width="190" height="540" rx="12"/>
+    <text class="gl" x="814" y="25">통신 · 구동</text>
+    <rect class="grp" x="20" y="486" width="740" height="64" rx="12"/>
+
+    <!-- 상위 명령 -->
+    <g data-steps="1">
+      <rect class="bx k-cmd" x="34" y="32" width="120" height="48" rx="9"/>
+      <g class="num"><circle cx="50" cy="48" r="9"/><text x="50" y="52" text-anchor="middle">1</text></g>
+      <text class="t c-cmd" x="65" y="53">조종 앱</text>
+      <text class="s" x="65" y="71">속도 · 모드</text>
+    </g>
+    <g data-steps="1">
+      <rect class="bx k-cmd" x="166" y="32" width="220" height="48" rx="9"/>
+      <g class="num"><circle cx="182" cy="48" r="9"/><text x="182" y="52" text-anchor="middle">1</text></g>
+      <text class="t c-cmd" x="197" y="53">내비게이션</text>
+      <text class="s" x="197" y="71">SLAM · Nav2 · 높이 지도</text>
+    </g>
+    <g data-steps="5">
+      <rect class="bx k-cmd" x="400" y="32" width="346" height="48" rx="9"/>
+      <text class="t c-cmd" x="414" y="53">RL 보행 정책 (선택)</text>
+      <g class="rt r-cmd"><rect x="694" y="40" width="42" height="17" rx="5"/><text x="715" y="52.5" text-anchor="middle">50 Hz</text></g>
+      <text class="s" x="414" y="71">보행만 정책이 맡음 · 관절 목표 + 게인</text>
+    </g>
+
+    <!-- 제어기 -->
+    <g data-steps="1">
+      <rect class="bx k-cmd" x="34" y="154" width="200" height="56" rx="9"/>
+      <g class="num"><circle cx="50" cy="170" r="9"/><text x="50" y="174" text-anchor="middle">1</text></g>
+      <text class="t" x="65" y="175">모드 · 명령</text>
+      <text class="s" x="65" y="197">안전 감시 · 가속 제한</text>
+    </g>
+
+    <g data-steps="2 3">
+      <rect class="bx k-plan" x="34" y="232" width="200" height="230" rx="9"/>
+      <g class="num"><circle cx="50" cy="248" r="9"/><text x="50" y="252" text-anchor="middle">3</text></g>
+      <text class="t c-plan" x="65" y="253">Convex MPC</text>
+      <g class="rt r-plan"><rect x="184" y="240" width="42" height="17" rx="5"/><text x="205" y="252.5" text-anchor="middle">50 Hz</text></g>
+      <text class="s" x="46" y="275">몸통 = 단일 강체 · 별도 스레드</text>
+    </g>
+    <g data-steps="2">
+      <rect class="sb" x="46" y="285" width="176" height="74" rx="7"/>
+      <g class="num"><circle cx="61" cy="300" r="9"/><text x="61" y="304" text-anchor="middle">2</text></g>
+      <text class="t2" x="76" y="305">보행 계획</text>
+      <text class="s" x="58" y="327">접촉 스케줄 · 발 착지점</text>
+      <text class="s" x="58" y="346">Raibert + CoM 속도 피드백</text>
+    </g>
+    <g data-steps="3">
+      <rect class="sb" x="46" y="369" width="176" height="74" rx="7"/>
+      <text class="t2" x="58" y="389">선형화 → 볼록 QP</text>
+      <text class="s" x="58" y="411">출력: 네 발의 힘 λ</text>
+      <text class="m s" x="58" y="430">eiquadprog</text>
+    </g>
+
+    <g data-steps="4">
+      <rect class="bx k-exec" x="290" y="154" width="200" height="146" rx="9"/>
+      <g class="num"><circle cx="306" cy="170" r="9"/><text x="306" y="174" text-anchor="middle">4</text></g>
+      <text class="t c-exec" x="321" y="175">WBIC</text>
+      <g class="rt r-exec"><rect x="440" y="162" width="42" height="17" rx="5"/><text x="461" y="174.5" text-anchor="middle">1 kHz</text></g>
+      <text class="s" x="302" y="196">전신 동역학 QP (부동 베이스)</text>
+      <rect class="sb" x="302" y="206" width="176" height="38" rx="7"/>
+      <text class="t2" x="314" y="230">가중 QP → τ<tspan class="sub" dy="3">ff</tspan></text>
+      <rect class="sb" x="302" y="252" width="176" height="38" rx="7"/>
+      <text class="t2" x="314" y="276">KinWBC → q·q̇ 목표</text>
+    </g>
+
+    <g data-steps="4 7">
+      <rect class="bx k-neu" x="290" y="324" width="200" height="138" rx="9"/>
+      <g class="num"><circle cx="306" cy="340" r="9"/><text x="306" y="344" text-anchor="middle">7</text></g>
+      <text class="t" x="321" y="345">기구학 · 동역학</text>
+      <g class="rt r-neu"><rect x="440" y="332" width="42" height="17" rx="5"/><text x="461" y="344.5" text-anchor="middle">1 kHz</text></g>
+      <text class="s" x="302" y="369">질량행렬 M · 비선형항 h</text>
+      <text class="s" x="302" y="389">접촉 야코비안 J · J̇q̇</text>
+      <text class="s" x="302" y="409">발 위치 · 무게중심</text>
+      <text class="s" x="302" y="429">MuJoCo 모델로 계산</text>
+    </g>
+
+    <g data-steps="5">
+      <rect class="bx k-neu" x="546" y="154" width="200" height="146" rx="9"/>
+      <g class="num"><circle cx="562" cy="170" r="9"/><text x="562" y="174" text-anchor="middle">5</text></g>
+      <text class="t" x="577" y="175">관절 명령</text>
+      <g class="rt r-neu"><rect x="696" y="162" width="42" height="17" rx="5"/><text x="717" y="174.5" text-anchor="middle">1 kHz</text></g>
+      <text x="558" y="199">τ<tspan class="sub" dy="3">ff</tspan><tspan dy="-3"> + 목표 q·q̇ + kp·kd</tspan></text>
+      <text class="s" x="558" y="221">관절 → 모터 좌표 변환</text>
+      <text class="s" x="558" y="241">토크 한계 · 안전 감쇠</text>
+      <text class="s" x="558" y="261">RL 모드: 정책 명령 사용</text>
+    </g>
+
+    <g data-steps="7">
+      <rect class="bx k-est" x="546" y="324" width="200" height="138" rx="9"/>
+      <g class="num"><circle cx="562" cy="340" r="9"/><text x="562" y="344" text-anchor="middle">7</text></g>
+      <text class="t c-est" x="577" y="345">상태추정 · KF</text>
+      <g class="rt r-est"><rect x="696" y="332" width="42" height="17" rx="5"/><text x="717" y="344.5" text-anchor="middle">1 kHz</text></g>
+      <text class="s" x="558" y="369">자세 · 각속도: IMU 직접</text>
+      <text class="s" x="558" y="389">위치 · 속도: 다리 기구학</text>
+      <text class="s" x="570" y="409">+ IMU 가속도 융합</text>
+      <text class="s" x="558" y="431">접지: 보행 계획 + 기구학</text>
+    </g>
+
+    <g data-steps="6 7">
+      <rect class="bx k-hw" x="768" y="154" width="24" height="308" rx="7"/>
+      <text class="m c-hw" transform="translate(784 308) rotate(-90)" text-anchor="middle">공유메모리</text>
+    </g>
+
+    <!-- 통신 · 구동 -->
+    <g data-steps="7">
+      <rect class="bx k-hw" x="812" y="32" width="166" height="48" rx="9"/>
+      <text class="t c-hw" x="826" y="53">IMU (AHRS)</text>
+      <g class="rt r-hw"><rect x="922" y="40" width="48" height="17" rx="5"/><text x="946" y="52.5" text-anchor="middle">200 Hz</text></g>
+      <text class="s" x="826" y="71">자세 · 각속도 · 가속도</text>
+    </g>
+    <g data-steps="6 7">
+      <rect class="bx k-hw" x="812" y="154" width="166" height="68" rx="9"/>
+      <g class="num"><circle cx="828" cy="170" r="9"/><text x="828" y="174" text-anchor="middle">6</text></g>
+      <text class="t c-hw" x="843" y="175">EtherCAT 마스터</text>
+      <text class="s" x="824" y="196">별도 RT 프로세스 · 1 kHz</text>
+      <text class="s" x="824" y="214">IMU 도 여기서 읽음</text>
+    </g>
+    <g data-steps="6">
+      <rect class="bx k-hw" x="812" y="258" width="166" height="64" rx="9"/>
+      <text class="t c-hw" x="826" y="281">MCU 보드</text>
+      <text class="m s" x="826" y="300">EtherCAT ↔ CAN-FD</text>
+      <text class="s" x="826" y="317">다리 묶음별</text>
+    </g>
+    <g data-steps="5 6">
+      <rect class="bx k-hw" x="812" y="358" width="166" height="104" rx="9"/>
+      <text class="t c-hw" x="826" y="381">모터 드라이버 ×16</text>
+      <text class="s" x="826" y="401">드라이버 안에서 PD 피드백</text>
+      <text class="m" x="826" y="425">τ = τ<tspan class="sub" dy="3">ff</tspan><tspan dy="-3"> + kp(q*−q)</tspan></text>
+      <text class="m" x="840" y="445">+ kd(q̇*−q̇)</text>
+    </g>
+    <g>
+      <rect class="bx k-hw" x="812" y="482" width="166" height="58" rx="9"/>
+      <text class="t c-hw" x="826" y="505">사족 로봇</text>
+      <text class="s" x="826" y="524">다리당 4관절</text>
+      <g class="pic">
+        <line class="gnd" x1="912" y1="535" x2="974" y2="535"/>
+        <polyline points="926,505 919,518 927,528 933,534"/>
+        <polyline points="956,505 949,518 957,528 963,534"/>
+        <rect class="body" x="918" y="495" width="46" height="11" rx="3.5"/>
+        <rect class="body" x="961" y="488" width="11" height="9" rx="3"/>
+        <circle class="jt" cx="926" cy="505" r="2.4"/>
+        <circle class="jt" cx="956" cy="505" r="2.4"/>
+      </g>
+    </g>
+
+    <!-- 신호 -->
+    <g data-steps="1"><path class="a" d="M94 80 V152" marker-end="url(#m-a)"/></g>
+    <g data-steps="1"><path class="a" d="M200 80 V152" marker-start="url(#m-a)" marker-end="url(#m-a)"/><text class="lab ls" x="207" y="108">cmd_vel·높이 지도 ↓ · odom ↑</text></g>
+    <g data-steps="5"><path class="a" d="M716 80 V152" marker-end="url(#m-a)"/><text class="lab ls" x="709" y="108" text-anchor="end">관절 목표 · 게인</text></g>
+    <g data-steps="1 2"><path class="a" d="M134 210 V230" marker-end="url(#m-a)"/></g>
+    <g data-steps="2 3 4"><path class="a" d="M234 272 H288" marker-end="url(#m-a)"/><text class="lab" x="261" y="265" text-anchor="middle">발 힘 λ</text><text class="lab" x="261" y="289" text-anchor="middle">스윙 목표</text></g>
+    <g data-steps="4 7"><path class="a-st" d="M390 322 V302" marker-end="url(#m-s)"/><text class="lab" x="397" y="316">M · h · J</text></g>
+    <g data-steps="7"><path class="a-st" d="M546 392 H492" marker-end="url(#m-s)"/><text class="lab" x="519" y="386" text-anchor="middle">상태</text></g>
+    <g data-steps="3 7"><path class="a-st" d="M290 392 H236" marker-end="url(#m-s)"/><text class="lab" x="263" y="386" text-anchor="middle">상태 x₀</text></g>
+    <g data-steps="4 5"><path class="a" d="M490 225 H544" marker-end="url(#m-a)"/><text class="lab" x="517" y="219" text-anchor="middle">τff</text></g>
+    <g data-steps="4 5"><path class="a" d="M490 271 H544" marker-end="url(#m-a)"/><text class="lab" x="517" y="265" text-anchor="middle">q·q̇ 목표</text></g>
+    <g data-steps="5 6"><path class="a" d="M746 230 H766" marker-end="url(#m-a)"/></g>
+    <g data-steps="6"><path class="a" d="M792 176 H810" marker-end="url(#m-a)"/></g>
+    <g data-steps="6 7"><path class="a-st" d="M812 206 H794" marker-end="url(#m-s)"/></g>
+    <g data-steps="7"><path class="a-st" d="M768 392 H748" marker-end="url(#m-s)"/></g>
+    <g data-steps="7"><path class="a-hw" d="M895 80 V152" marker-end="url(#m-h)"/></g>
+    <g data-steps="6"><path class="a-hw" d="M895 224 V256" marker-start="url(#m-h)" marker-end="url(#m-h)"/><text class="lab" x="902" y="244">EtherCAT</text></g>
+    <g data-steps="6"><path class="a-hw" d="M895 324 V356" marker-start="url(#m-h)" marker-end="url(#m-h)"/><text class="lab" x="902" y="344">CAN-FD</text></g>
+    <g data-steps="5 6"><path class="a-hw" d="M895 464 V480" marker-end="url(#m-h)"/></g>
+
+    <!-- 범례 -->
+    <line class="a" x1="38" y1="508" x2="70" y2="508"/><text class="s" x="78" y="512">명령 · 계획</text>
+    <line class="a-st" x1="170" y1="508" x2="202" y2="508"/><text class="s" x="210" y="512">측정 · 상태 피드백</text>
+    <line class="a-hw" x1="322" y1="508" x2="354" y2="508"/><text class="s" x="362" y="512">실시간 통신 (실기)</text>
+    <g class="num"><circle cx="506" cy="508" r="9"/><text x="506" y="512" text-anchor="middle">1</text></g>
+    <text class="s" x="521" y="512">설명 순서 (아래 단계)</text>
+    <text class="s" x="38" y="536">제어 루프·WBIC·추정 1 kHz · MPC 50 Hz 비동기 · 16축 모두 같은 지연으로 명령 전달</text>
+  </svg>
+  </div>
+</section>
+
+<section aria-labelledby="eq-h">
+  <h2 id="eq-h">제어 수식</h2>
+  <div class="eqs">
+    <article class="eqcard wide">
+      <h3><span class="no">4</span>WBIC — 매 틱 푸는 QP (1 kHz)</h3>
+      <div class="eq"><span class="lbl">변수</span>&nbsp; z = [q̈, F] &nbsp;&nbsp;&nbsp;<span class="lbl">비선형 항</span>&nbsp; h = C(q,q̇)q̇ + G(q) &nbsp;&nbsp;&nbsp;<span class="lbl">b = 몸통 6행 · j = 관절 행</span></div>
+      <div class="eq"><span class="eqtag soft">비용 · 가중치로 절충</span><br>
+        min&nbsp; Σ<sub>i</sub> w<sub>i</sub>‖J<sub>i</sub>q̈ + J̇<sub>i</sub>q̇ − ẍ<sub>i</sub><sup>des</sup>‖² + w<sub>F</sub>‖F − F<sub>MPC</sub>‖²<br>
+        ẍ<sup>des</sup> = ẍ<sub>ref</sub> + K<sub>p</sub>(x<sub>ref</sub> − x) + K<sub>d</sub>(ẋ<sub>ref</sub> − ẋ) &nbsp;<span class="lbl">스윙 발 · 몸통 자세·높이 · 관절 자세</span></div>
+      <div class="eq"><span class="eqtag hard">제약 · 반드시 만족</span><br>
+        M<sub>b</sub>q̈ + h<sub>b</sub> = J<sub>b</sub><sup>T</sup>F &nbsp;<span class="lbl">몸통 6행 운동방정식</span><br>
+        J<sub>k</sub>q̈ + J̇<sub>k</sub>q̇ = 0 &nbsp;<span class="lbl">접지한 발은 움직이지 않음</span><br>
+        |F<sub>x</sub>|, |F<sub>y</sub>| ≤ μF<sub>z</sub>, &nbsp;F<sub>z</sub> ≥ F<sub>min</sub> &nbsp;<span class="lbl">마찰 사각뿔</span><br>
+        |M<sub>j</sub>q̈ + h<sub>j</sub> − J<sub>j</sub><sup>T</sup>F| ≤ τ<sub>max</sub>, &nbsp;q̈<sub>min</sub> ≤ q̈<sub>j</sub> ≤ q̈<sub>max</sub> &nbsp;<span class="lbl">토크 · 관절 한계</span></div>
+      <div class="eq"><span class="eqtag out">출력</span><br>
+        τ<sub>ff</sub> = M<sub>j</sub>q̈* + h<sub>j</sub> − J<sub>j</sub><sup>T</sup>F* &nbsp;<span class="lbl">관절 행에서 토크 계산</span></div>
+      <p class="eqnote">h 는 몸통 행에서는 운동방정식 제약에, 관절 행에서는 토크 계산에 들어갑니다. MPC 발 힘은 제약이 아니라 비용(w<sub>F</sub>)으로 따라가므로, 스윙·자세 과제와 부딪히면 조금 벗어날 수 있습니다. 관절 마찰 보상 τ<sub>c</sub>·tanh(q̇/v<sub>0</sub>) 은 선택 항목입니다.</p>
+    </article>
+    <article class="eqcard">
+      <h3><span class="no">5</span>드라이버 — 매 주기, 드라이버 안에서</h3>
+      <div class="eq">τ<sub>cmd</sub>(t) = k<sub>p</sub>(q*(t−T<sub>a</sub>) − q(t)) + k<sub>d</sub>(q̇*(t−T<sub>a</sub>) − q̇(t)) + τ<sub>ff</sub>(t−T<sub>a</sub>)</div>
+      <p class="eqnote">KinWBC 목표 q*·q̇* 는 PD 피드백으로 들어가고, WBIC 토크 τ<sub>ff</sub> 는 그대로 더해집니다. 명령은 통신 지연 T<sub>a</sub> 만큼 늦게 도착하지만, PD 는 드라이버가 지금 잰 q(t)·q̇(t) 로 계산하므로 피드백에는 통신 지연이 없습니다.</p>
+    </article>
+    <article class="eqcard">
+      <h3><span class="no">7</span>상태 q · q̇ 는 어디서 오나</h3>
+      <div class="eq">q = [q<sub>base</sub>, q<sub>joint</sub>], &nbsp; q̇ = [q̇<sub>base</sub>, q̇<sub>joint</sub>]</div>
+      <div class="tbl"><table>
+        <tbody>
+          <tr><td>몸통 위치</td><td>KF: v·Δt + ½a·Δt² 로 예측, 접지 발 위치로 보정</td></tr>
+          <tr><td>몸통 자세</td><td>IMU(AHRS): 자이로 적분을 가속도로 보정</td></tr>
+          <tr><td>몸통 선속도</td><td>KF: 다리 기구학 + IMU 가속도</td></tr>
+          <tr><td>몸통 각속도</td><td>자이로</td></tr>
+          <tr><td>관절 각 · 속도</td><td>엔코더 그대로</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+  </div>
+</section>
+
+<section aria-labelledby="talk-h">
+  <h2 id="talk-h">1분 설명 순서</h2>
+  <ol class="steps">
+    <li><button class="step" type="button" data-step="1" aria-pressed="false"><span class="no">1</span><span class="what">명령</span><span class="say">조종 앱이나 내비게이션이 몸통 속도를 명령하고, 모드 관리자가 안전 감시와 가속 제한을 거쳐 넘깁니다. 제어기는 추정한 위치·속도를 odom 으로 돌려줍니다.</span></button></li>
+    <li><button class="step" type="button" data-step="2" aria-pressed="false"><span class="no">2</span><span class="what">보행 계획</span><span class="say">어느 발이 언제 닿을지와 다음 발 착지점을 정합니다. 발 착지점은 Raibert 식에 CoM 속도 오차 피드백을 더합니다.</span></button></li>
+    <li><button class="step" type="button" data-step="3" aria-pressed="false"><span class="no">3</span><span class="what">Convex MPC</span><span class="say">몸통을 단일 강체로 보고 짧은 미래까지 네 발의 힘을 계획합니다. 볼록 QP 라 풀이 시간이 짧고 일정합니다.</span></button></li>
+    <li><button class="step" type="button" data-step="4" aria-pressed="false"><span class="no">4</span><span class="what">WBIC</span><span class="say">전신 동역학 QP 로 MPC 발 힘과 스윙 목표를 함께 만족하는 토크(FF)를 1 kHz 로 냅니다. KinWBC 는 관절 목표를 만듭니다.</span></button></li>
+    <li><button class="step" type="button" data-step="5" aria-pressed="false"><span class="no">5</span><span class="what">드라이버 추종</span><span class="say">FF 토크·관절 목표·게인을 내려 보내면 드라이버가 PD 로 추종해 통신 지연을 바로 보정합니다. RL 모드에선 정책이 이 명령을 만듭니다.</span></button></li>
+    <li><button class="step" type="button" data-step="6" aria-pressed="false"><span class="no">6</span><span class="what">실시간 통신</span><span class="say">제어기와 EtherCAT 마스터는 공유메모리로 나뉜 별도 RT 프로세스입니다. MCU 가 CAN-FD 로 16축에 같은 지연으로 전달합니다.</span></button></li>
+    <li><button class="step" type="button" data-step="7" aria-pressed="false"><span class="no">7</span><span class="what">상태추정</span><span class="say">엔코더·IMU 가 같은 길로 돌아오면 자세는 IMU, 위치·속도는 다리 기구학과 IMU 가속도를 KF 로 합쳐 M·h·J 와 함께 넘깁니다.</span></button></li>
+    <li><button class="step all" type="button" data-step="0" aria-pressed="true"><span class="no">↺</span><span class="what">전체 보기</span><span class="say">선택한 단계를 다시 누르거나 Esc 를 누르면 전체 그림으로 돌아갑니다.</span></button></li>
+  </ol>
+</section>
+
+<section aria-labelledby="qa-h">
+  <h2 id="qa-h">예상 질문</h2>
+  <div class="qgrid">
+    <article class="q">
+      <h3>왜 MPC 와 WBIC 로 나눴나요?</h3>
+      <p>계획과 실행은 필요한 모델과 속도가 다릅니다. MPC 는 몸통을 단일 강체로 단순화해 짧은 미래까지 발 힘을 50 Hz 로 계획하고, WBIC 는 전신 동역학으로 지금 낼 관절 토크를 1 kHz 로 풉니다. 덕분에 두 QP 모두 실시간에 맞는 크기를 유지합니다.</p>
+    </article>
+    <article class="q">
+      <h3>NMPC 가 아니라 Convex MPC 를 쓴 이유는?</h3>
+      <p>선형화한 볼록 QP 는 풀이 시간이 짧고 일정해서 임베디드 보드에서 예측할 수 있습니다. NMPC 는 계획 품질을 올릴 수 있지만 같은 보드에서 계산이 몇 배라 계획이 늦게 도착합니다. MPC 를 별도 스레드로 분리해 두어 풀이기를 바꿔도 1 kHz 루프는 영향을 받지 않습니다.</p>
+    </article>
+    <article class="q">
+      <h3>토크만 보내지 않고 드라이버 PD 를 같이 쓰는 이유는?</h3>
+      <p>명령이 모터에 닿기까지 통신 지연이 있어서, 토크만 보내면 서기에서 떨림이 생겼습니다. KinWBC 가 만든 관절 목표를 드라이버 안의 PD 가 지연 없이 추종하게 바꾸자 안정됐습니다. MIT Mini Cheetah 와 같은 구조이고, 게인은 실기 지연에 맞게 다시 잡았습니다.</p>
+    </article>
+    <article class="q">
+      <h3>QP 풀이기는 무엇을 왜 골랐나요?</h3>
+      <p>MPC·WBIC 모두 active-set 방식(Goldfarb–Idnani, eiquadprog)입니다. 변수 수십~수백 개의 작은 dense QP 에서 빠르고 결과가 결정적입니다. Python 원형과 같은 알고리즘이라 C++ 로 옮길 때 두 결과를 그대로 대조해 검증했습니다.</p>
+    </article>
+    <article class="q">
+      <h3>상태추정은 어떻게 하나요?</h3>
+      <p>자세와 각속도는 AHRS IMU 값을 그대로 쓰고, KF 는 몸통 위치·속도와 발 위치만 추정합니다. 발 센서가 없어 접지는 보행 계획과 기구학으로 판정합니다. 절대 위치는 이 방식으로 관측할 수 없어 SLAM 쪽에서 보정합니다.</p>
+    </article>
+    <article class="q">
+      <h3>RL 정책은 어떻게 붙였나요?</h3>
+      <p>보행만 정책이 맡는 모드로 넣었습니다. 서기·엎드리기·비상 정지·상태추정·통신은 기존 제어기 셸이 그대로 맡아서, 정책을 바꿔 끼워도 안전 경로는 같습니다.</p>
+    </article>
+  </div>
+</section>
+
+<section aria-labelledby="pr-h">
+  <h2 id="pr-h">실기에서 푼 문제</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>문제</th><th>원인</th><th>해결</th></tr></thead>
+    <tbody>
+      <tr><td>서기에서 떨림</td><td>토크만 보내는 구조가 통신 지연에 약함</td><td>KinWBC 목표를 드라이버 PD 가 추종하는 하이브리드 구조로 바꾸고 감쇠를 조정</td></tr>
+      <tr><td>명령 → 토크 반영이 늦음</td><td>구간별로 계측해 보니 MCU 의 CAN 송수신 순서 때문에 한두 주기씩 밀림</td><td>MCU 펌웨어의 송수신 일정을 고쳐 지연을 줄이고, 16축 모두 같은 지연을 갖도록 유지</td></tr>
+      <tr><td>보행 중 옆으로 흐름</td><td>하중으로 관절이 휘는 양이 엔코더에 안 보여 추정 오차가 생기고, 위치 유지 제어가 그만큼 실제로 이동</td><td>실기 유사 sim 에서 재현해 원인을 분리한 뒤 관절 예압과 처짐 보상을 적용</td></tr>
+      <tr><td>sim 과 실기 차이</td><td>지연·관절 탄성·구동기 마찰과 관성이 sim 에 없음</td><td>실측 지연과 구동기 식별 값을 넣은 플랜트를 표준 조건으로 고정하고, 모든 sim 을 같은 조건으로 실행</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section aria-labelledby="role-h">
+  <h2 id="role-h">맡은 일 · 기술</h2>
+  <div class="role">
+    <div>
+      <h3>맡은 일</h3>
+      <ul>
+        <li>보행 제어기(MPC·WBIC·KinWBC·상태추정) 설계, Python 원형을 C++ 실시간 코드로 옮기고 결과 대조로 검증</li>
+        <li>실기 브링업: 16축 EtherCAT·CAN-FD 경로 연결, 안전 감시(비상 정지·토크·기울기), 단계별 실행 절차</li>
+        <li>지연 경로 계측과 MCU 펌웨어 개선, 지연에 강한 하이브리드 추종 구조 도입</li>
+        <li>실기 유사 sim(지연·탄성·구동기 식별)으로 실기 문제의 원인 분리</li>
+        <li>상위 연결: SLAM·Nav2 인터페이스, RL 정책 모드</li>
+      </ul>
+    </div>
+    <div>
+      <h3>쓴 기술</h3>
+      <ul class="chips">
+        <li>C++17</li><li>Eigen</li><li>MuJoCo</li><li>eiquadprog</li><li>PREEMPT_RT Linux</li>
+        <li>EtherCAT (SOEM)</li><li>CAN-FD</li><li>STM32 펌웨어</li><li>Python</li><li>ROS 2</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="fig" aria-labelledby="rl-h">
+  <div class="fighead">
+    <h2 id="rl-h">RL 보행 정책 · MPC 참조 + 잔차</h2>
+    <p class="hint">직접 설계하고 구현한 MPC 참조 기반 정책입니다. 기본 정책으로 실기 보행을 시험했고, 실측 데이터를 활용한 후속 실험은 아래 표에 따로 표시했습니다.</p>
+  </div>
+  <div class="figwrap">
+  <svg class="arch" id="rlpol" viewBox="0 0 1000 800" role="img" aria-labelledby="rl-t rl-d">
+    <title id="rl-t">MPC 참조 기반 RL 보행 정책 구성도</title>
+    <desc id="rl-d">같은 제어기의 Convex MPC 를 sim 에서 명령 격자와 위상별로 돌려 참조 표를 오프라인으로 만든다. 실행 때는 제어기 안 RL 모드가 50 Hz 로 관측과 10 프레임 이력을 RMA 정책 망에 넣는다. 속도 추정기가 몸통 속도를, 이력 인코더가 물리량을 추정하고, actor 가 관측과 두 추정값으로 잔차를 낸다. 지금 명령과 다음 틱 위상으로 참조 표를 조회한 값에 잔차를 더해 관절 범위로 자른 위치 목표가 공유메모리를 거쳐 드라이버 PD 로 간다. 서기, 비상 정지, 상태추정, 통신은 기존 제어기가 맡는다. 학습은 Isaac 에서 속도 추종과 MPC 참조 추종 보상으로 PPO 를 돌리고, 추정기와 이력 인코더는 실제 값으로 지도학습한다. 내보낸 파일은 C++ 검산과 실물 플랜트 판정 sim 을 거쳐 실기로 간다. 기본 정책으로 실기 보행을 시험했다.</desc>
+    <defs><marker id="rl-ma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker><marker id="rl-ms" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah-st" d="M0,0 L10,5 L0,10 z"/></marker><marker id="rl-mh" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="ah-hw" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+    <!-- 위: 명령 · MPC 참조 만들기(오프라인) -->
+    <rect class="bx k-cmd" x="28" y="14" width="230" height="72" rx="9"/>
+    <text class="t c-cmd" x="42" y="36">속도 명령</text>
+    <text class="s" x="42" y="58">조종 앱 · 내비게이션</text>
+    <text class="s" x="42" y="77">정책이 배운 범위 안으로 자름</text>
+
+    <rect class="bx k-plan" x="300" y="14" width="196" height="72" rx="9"/>
+    <text class="t c-plan" x="314" y="36">Convex MPC</text>
+    <text class="s" x="314" y="58">같은 제어기를 sim 에서</text>
+    <text class="s" x="314" y="77">명령 격자 × 위상으로 실행</text>
+
+    <rect class="bx k-cmd" x="536" y="14" width="228" height="72" rx="9"/>
+    <text class="t c-cmd" x="550" y="36">참조 표 θ*(명령, 위상)</text>
+    <text class="s" x="550" y="58">τff 까지 위치 목표로 환산</text>
+    <text class="s" x="550" y="77">오프라인 · 파일 하나로 배포</text>
+
+    <!-- 묶음 -->
+    <rect class="grp" x="14" y="104" width="760" height="366" rx="12"/>
+    <text class="gl" x="218" y="124">정책 · C++ · 제어기 안 RL 모드 · 50 Hz</text>
+    <rect class="grp" x="784" y="14" width="202" height="456" rx="12"/>
+    <text class="gl" x="798" y="35">제어기 셸 · 1 kHz</text>
+
+    <!-- 관측 · 이력 -->
+    <rect class="bx k-est" x="28" y="140" width="172" height="250" rx="9"/>
+    <text class="t c-est" x="40" y="162">관측 · 한 틱</text>
+    <text class="s" x="40" y="186">중력 방향</text><text class="m" x="188" y="186" text-anchor="end">3</text><text class="s" x="40" y="208">자이로</text><text class="m" x="188" y="208" text-anchor="end">3</text><text class="s" x="40" y="230">관절 각도</text><text class="m" x="188" y="230" text-anchor="end">16</text><text class="s" x="40" y="252">관절 속도</text><text class="m" x="188" y="252" text-anchor="end">16</text><text class="s" x="40" y="274">직전 행동</text><text class="m" x="188" y="274" text-anchor="end">16</text><text class="s" x="40" y="296">명령</text><text class="m" x="188" y="296" text-anchor="end">3</text><text class="s" x="40" y="318">위상 sin · cos</text><text class="m" x="188" y="318" text-anchor="end">2</text>
+    <text class="s" x="40" y="350">몸통 속도·위치는 없음</text>
+    <text class="s" x="40" y="370">(추정은 망 안에서)</text>
+
+    <rect class="bx k-est" x="218" y="214" width="82" height="96" rx="9"/>
+    <text class="t c-est" x="230" y="236">이력</text>
+    <text class="s" x="230" y="258">10 프레임</text>
+    <text class="s" x="230" y="278">틱마다</text>
+    <text class="s" x="230" y="298">밀어 넣기</text>
+
+    <!-- 정책 망 (RMA) -->
+    <rect class="bx k-plan" x="318" y="140" width="250" height="250" rx="9"/>
+    <text class="t c-plan" x="330" y="162">정책 망 (RMA)</text>
+    <rect class="sb" x="330" y="174" width="226" height="56" rx="7"/>
+    <text class="t2" x="342" y="196">속도 추정기 · MLP</text>
+    <text class="s" x="342" y="218">지금 관측 → 몸통 속도 v̂</text>
+    <rect class="sb" x="330" y="240" width="226" height="66" rx="7"/>
+    <text class="t2" x="342" y="260">이력 인코더 · 1D conv</text>
+    <text class="s" x="342" y="280">이력 → 물리량 추정 ẑ</text>
+    <text class="s" x="342" y="298">질량·마찰·지연·강성 등</text>
+    <rect class="sb" x="330" y="316" width="226" height="62" rx="7"/>
+    <text class="t2" x="342" y="337">actor · MLP</text>
+    <text class="s" x="342" y="360">[관측, v̂, ẑ] → 잔차 a</text>
+
+    <!-- 참조 조회 · 합 · 목표 -->
+    <rect class="bx k-cmd" x="588" y="150" width="176" height="66" rx="9"/>
+    <text class="t c-cmd" x="600" y="172">참조 조회</text>
+    <text class="s" x="600" y="192">지금 명령 · 다음 틱 위상</text>
+    <text class="s" x="600" y="209">표에서 보간</text>
+
+    <rect class="bx k-plan" x="588" y="250" width="70" height="66" rx="9"/>
+    <text class="t c-plan" x="600" y="272">잔차</text>
+    <text class="s" x="600" y="294">× 배율</text>
+
+    <circle class="bx k-neu" cx="700" cy="283" r="14"/>
+    <text class="t" x="700" y="288" text-anchor="middle">+</text>
+
+    <rect class="bx k-neu" x="620" y="330" width="144" height="60" rx="9"/>
+    <text class="t" x="632" y="352">목표 q*</text>
+    <text class="s" x="632" y="374">범위로 자름 · τff 0</text>
+
+    <rect class="bx k-neu off" x="620" y="404" width="144" height="50" rx="8"/>
+    <text class="t2" x="632" y="424">hip 예압 (선택)</text>
+    <text class="s" x="632" y="444">실기 처짐 보정 상수</text>
+
+    <!-- 제어기 셸 -->
+    <rect class="sb" x="798" y="48" width="174" height="96" rx="7"/>
+    <text class="t2" x="810" y="70">기존 제어기가 맡음</text>
+    <text class="s" x="810" y="92">서기 · 눕기 · 비상 정지</text>
+    <text class="s" x="810" y="112">상태추정 · 통신 · 감시</text>
+    <text class="s" x="810" y="132">RL 은 보행 모드만</text>
+    <rect class="bx k-hw" x="798" y="330" width="174" height="60" rx="9"/>
+    <text class="t c-hw" x="812" y="352">드라이버 PD</text>
+    <text class="s" x="812" y="374">학습과 같은 게인으로 추종</text>
+    <rect class="bx k-hw" x="798" y="404" width="174" height="56" rx="9"/>
+    <text class="t c-hw" x="812" y="426">로봇 · 센서</text>
+    <text class="s" x="812" y="447">IMU · 엔코더</text>
+
+    <!-- 신호 -->
+    <path class="a" d="M496 50 H534" marker-end="url(#rl-ma)"/><text class="lab ls" x="515" y="42" text-anchor="middle">기록</text>
+    <path class="a" d="M114 86 V138" marker-end="url(#rl-ma)"/><text class="lab" x="122" y="118">명령</text>
+    <path class="a" d="M676 86 V148" marker-end="url(#rl-ma)"/><text class="lab" x="684" y="118">표</text>
+    <path class="a" d="M200 202 H328" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M200 262 H216" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M300 272 H328" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M200 346 H328" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M556 352 H572 V283 H586" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M700 216 V267" marker-end="url(#rl-ma)"/><text class="lab" x="708" y="240">θ*</text>
+    <path class="a" d="M658 283 H684" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M700 297 V328" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M692 404 V392" marker-end="url(#rl-ma)"/>
+    <path class="a-hw" d="M764 360 H796" marker-end="url(#rl-mh)"/><text class="lab" x="780" y="322" text-anchor="middle">공유메모리</text>
+    <path class="a-hw" d="M885 390 V402" marker-end="url(#rl-mh)"/>
+    <path class="a-st" d="M885 460 V486 H114 V392" marker-end="url(#rl-ms)"/><text class="lab" x="470" y="490" text-anchor="middle">상태 → 다음 틱 관측</text>
+
+    <!-- 학습 때만 -->
+    <rect class="grp off" x="14" y="504" width="972" height="146" rx="10"/>
+    <text class="gl" x="28" y="526">학습 때만 · Isaac · 로봇 여러 대 병렬</text>
+    <rect class="sb" x="28" y="536" width="300" height="104" rx="7"/>
+    <text class="t2" x="40" y="558">보상</text>
+    <text class="s" x="40" y="580">속도 추종 (전진 · 옆 · 회전)</text>
+    <text class="s" x="40" y="600">+ MPC 참조 추종: 관절·목표·발·접촉·몸</text>
+    <text class="s" x="40" y="620">+ 걸음 창 − 자세·토크·미끄럼 벌점</text>
+    <rect class="sb" x="340" y="536" width="300" height="104" rx="7"/>
+    <text class="t2" x="352" y="558">학습 · PPO</text>
+    <text class="s" x="352" y="580">critic 만 특권 관측 (실제 속도·물리량)</text>
+    <text class="s" x="352" y="600">추정기 = 실제 몸통 속도로 지도학습</text>
+    <text class="s" x="352" y="620">이력 인코더 = 실제 물리량으로 지도학습</text>
+    <rect class="sb" x="652" y="536" width="320" height="104" rx="7"/>
+    <text class="t2" x="664" y="558">무작위화 · 실물 플랜트 기준</text>
+    <text class="s" x="664" y="580">구동 채널: 벨트 탄성 · 감쇠 · 로터 관성</text>
+    <text class="s" x="664" y="600">질량 · 무게중심 · 하중 비례 마찰</text>
+    <text class="s" x="664" y="620">게인 · 토크 한계 · 행동 지연 · 밀기</text>
+
+    <!-- 검증 · 배포 -->
+    <text class="gl" x="28" y="668">검증 · 배포</text>
+    <rect class="bx k-neu" x="28" y="676" width="210" height="70" rx="9"/>
+    <text class="t2" x="40" y="698">내보내기</text>
+    <text class="s" x="40" y="720">가중치 · 시험 벡터 · 참조 표</text>
+    <rect class="bx k-neu" x="268" y="676" width="220" height="70" rx="9"/>
+    <text class="t2" x="280" y="698">C++ 검산</text>
+    <text class="s" x="280" y="720">순전파 · 좌표 변환 · 참조 조회</text>
+    <text class="s" x="280" y="738">학습 쪽 결과와 대조</text>
+    <rect class="bx k-est" x="518" y="676" width="230" height="70" rx="9"/>
+    <text class="t2 c-est" x="530" y="698">판정 sim</text>
+    <text class="s" x="530" y="720">MuJoCo 실물 플랜트 + 실제 C++</text>
+    <text class="s" x="530" y="738">명령 구간별 추종 · 넘어짐 · 포화</text>
+    <rect class="bx k-hw" x="778" y="676" width="194" height="70" rx="9"/>
+    <text class="t2 c-hw" x="790" y="698">실기</text>
+    <text class="s" x="790" y="720">같은 제어기 · RL 모드</text>
+    <text class="s" x="790" y="738">기본 정책 보행 시험</text>
+    <path class="a" d="M238 711 H266" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M488 711 H516" marker-end="url(#rl-ma)"/>
+    <path class="a" d="M748 711 H776" marker-end="url(#rl-ma)"/>
+
+    <!-- 범례 -->
+    <line class="a" x1="24" y1="778" x2="56" y2="778"/><text class="s" x="64" y="782">계산 · 명령</text>
+    <line class="a-st" x1="170" y1="778" x2="202" y2="778"/><text class="s" x="210" y="782">상태 · 관측</text>
+    <line class="a-hw" x1="316" y1="778" x2="348" y2="778"/><text class="s" x="356" y="782">실시간 통신</text>
+    <rect class="bx k-neu off" x="460" y="769" width="32" height="18" rx="5"/><text class="s" x="500" y="782">실기 배포 때 선택</text>
+    <rect class="grp off" x="640" y="769" width="32" height="18" rx="5"/><text class="s" x="680" y="782">학습 때만</text>
+  </svg>
+  </div>
+  <ul class="amp-notes">
+    <li><b>기준 동작 = 제어기 자신.</b> 손으로 만든 시범이나 개 모션 대신, 같은 로봇의 Convex MPC 가 명령마다 낸 관절 목표를 표로 만들어 행동 기준으로 씁니다. 그래서 전진·옆·회전 명령을 한 정책이 다룹니다.</li>
+    <li><b>안 보이는 상태는 망 안에서 추정.</b> 몸통 속도는 추정기가, 질량·마찰·지연·강성 같은 물리량은 이력 인코더가 시뮬레이터의 값을 정답으로 지도학습해 actor 에 넘깁니다(RMA).</li>
+    <li><b>배포는 기존 제어기 안에서.</b> 정책을 C++ 로 옮겨 제어기의 RL 모드로 돌리고, 서기·비상 정지·상태추정은 기존 셸이 맡습니다. 내보낸 파일은 시험 벡터로 C++ 결과를 대조한 뒤 같은 제어기로 실물 플랜트 sim 에서 판정합니다. 기본 정책은 실기에서 명령 추종과 정지 응답을 점검했습니다.</li>
+  </ul>
+</section>
+
+<section class="study" aria-labelledby="study">
+  <h2 id="study">MPC 보행을 어디까지 따라야 할까?</h2>
+  <p>명령을 멈춘 뒤 로봇이 뒤로 움직이는 현상을 보며, 보행 자세와 명령 추종을 따로 평가했습니다. 같은 자세를 재현해도 발이 미끄러지면 몸통은 다른 위치에 멈춥니다. 그래서 <b>명령을 끈 순간부터의 이동량</b>과 <b>가장 멀리 전진한 지점에서 되돌아온 거리</b>를 나눠 봅니다.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>실험</th><th>정책이 배우는 내용</th><th>확인한 범위 · 2026년 12월 24일</th></tr></thead>
+    <tbody>
+      <tr><td>기본 정책</td><td>MuJoCo에서 MPC를 실행해 명령과 보행 위상별 기준각을 만듭니다. 정책은 기준각에 더할 잔차를 학습합니다.</td><td>실기 보행 시험. 정지 후 복귀와 명령 추종 오차가 관찰됐습니다.</td></tr>
+      <tr><td>실측 자세 표본</td><td>실기 MPC 로그에서 같은 명령에 해당하는 자세 중 현재 자세와 가장 가까운 표본을 찾아 보상합니다. 걸음 주기의 어느 순간인지는 묻지 않습니다.</td><td>C++ 추론 대조와 MuJoCo 평가. 실기 성능은 미확인입니다.</td></tr>
+      <tr><td>위상별 실측 평균</td><td>발이 지면에서 떨어지는 시점을 기준으로 걸음 주기를 맞춥니다. 같은 명령과 위상의 평균 자세에 가까울수록 보상을 줍니다.</td><td>학습 실험 단계. 표본 방식 대비 개선 여부를 평가해야 합니다.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>후속 학습에서 고정한 것과 바꾼 것</h3>
+  <p>두 후속 실험 모두 기본 정책에서 시작합니다. 복사해 고정한 기본 정책이 행동 복제(BC)의 교사입니다. 학습 초반에만 교사와 출력이 비슷하도록 유도하고, 그 가중치를 점차 0으로 낮추면서 PPO로 정책을 갱신합니다. <b>실행 중에는 MPC 참조표가 계속 남습니다.</b> 실측 자세는 학습 보상을 계산할 때만 사용합니다.</p>
+  <p>위상을 맞추면 발을 들어야 할 때 지지 자세를 골라도 높은 점수를 받는 문제를 줄일 수 있습니다. 반면 실제 접촉 시점이 달라지면 유효한 동작도 감점할 수 있습니다. 두 방식 모두 표본과 명령이 일치하는 구간에만 자세 보상을 적용합니다.</p>
+  <h3>추정기와 정책을 구분하는 방법</h3>
+  <p>후속 정책에서는 속도 추정기에 들어가는 명령 입력을 가리고, 행동을 정하는 정책에는 명령을 그대로 전달했습니다. 추정기가 목표 속도를 실제 속도로 오인하는지 확인하기 위한 변경입니다. 정지 후 복귀 원인을 확정하려면 같은 명령에서 추정 속도, 독립적으로 측정한 몸통 속도, 관절 목표와 모드 전환을 시간순으로 대조해야 합니다.</p>
+</section>
+
+<section class="fig" aria-labelledby="amp-h">
+  <div class="fighead">
+    <h2 id="amp-h">AMP 학습 구성</h2>
+    <p class="hint">같은 로봇의 강화학습 걷기 트랙(팀 작업) 구성입니다. 판별기는 코드에 있지만 분석한 설정에서는 꺼져 있었습니다.</p>
+  </div>
+  <div class="figwrap">
+  <svg class="arch" id="amp" viewBox="0 0 1000 610" role="img" aria-labelledby="amp-t amp-d">
+    <title id="amp-t">AMP 학습 구성도</title>
+    <desc id="amp-d">서기 자세에 시범 걸음과 앞섬 표를 더하고, 정책이 배율을 곱한 작은 보정을 더해 목표 각도를 만들고, 물리 sim 이 그 목표를 따라 움직인다. 상태는 관측과 채점표로 돌아가고 채점표의 보상으로 PPO 가 정책을 갱신한다. AMP 판별기는 시범 구간과 정책 구간을 가르는 구조로 남아 있지만 보상 가중이 0 이다. 학습된 정책은 판정 sim 을 통과한 회차만 서기 정책과 묶여 실기에 올라간다. 엉덩이 처짐 보정은 앞섬 표 안에 들어 있고, 실기에서는 영점이 어긋난 관절에 기계 오프셋을 더한다.</desc>
+    <defs>
+      <marker id="amp-ma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="amp-ms" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah-st" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>
+
+    <!-- 묶음 -->
+    <rect class="grp" x="20" y="110" width="740" height="460" rx="12"/>
+    <g class="num"><circle cx="42" cy="127" r="9"/><text x="42" y="131" text-anchor="middle">2</text></g>
+    <text class="gl" x="57" y="131">학습 · Isaac · 로봇 여러 대 병렬</text>
+    <rect class="grp" x="780" y="14" width="210" height="556" rx="12"/>
+    <text class="gl" x="794" y="35">판정 · 배포</text>
+    <text class="s" x="794" y="62">학습 점수가 아니라</text>
+    <text class="s" x="794" y="80">판정 결과로 회차를 고름</text>
+
+    <!-- 위: 학습 틀 · 시범 -->
+    <rect class="sb" x="20" y="14" width="430" height="82" rx="9"/>
+    <text class="t2" x="34" y="40">학습 틀 = MimicKit AMP 코드</text>
+    <text class="s" x="34" y="62">판별기(AMP)가 구조에 있지만 보상 가중은 0</text>
+    <text class="s" x="34" y="82">실제 학습 신호 = 시범 따라 하기 채점표</text>
+
+    <rect class="bx k-cmd" x="470" y="14" width="290" height="82" rx="9"/>
+    <g class="num"><circle cx="486" cy="32" r="9"/><text x="486" y="36" text-anchor="middle">1</text></g>
+    <text class="t c-cmd" x="501" y="37">시범 걸음</text>
+    <text class="s" x="482" y="60">합성 크롤 · 시간표처럼 재생</text>
+    <text class="s" x="482" y="80">관절 각도 + 앞섬 표 + 스윙 일정표</text>
+
+    <!-- 줄 A: PPO · 정책 · 목표 -->
+    <rect class="bx k-plan" x="40" y="150" width="170" height="90" rx="9"/>
+    <text class="t c-plan" x="54" y="175">PPO</text>
+    <text class="s" x="54" y="200">가치망 = 정책과 같은 크기</text>
+    <text class="s" x="54" y="222">출력 떨림 규제 (CAPS)</text>
+
+    <rect class="bx k-plan" x="250" y="150" width="190" height="90" rx="9"/>
+    <text class="t c-plan" x="264" y="175">정책 π</text>
+    <g class="rt r-plan"><rect x="390" y="161" width="42" height="17" rx="5"/><text x="411" y="173.5" text-anchor="middle">50 Hz</text></g>
+    <text class="s" x="264" y="200">MLP · 아래 상세 그림</text>
+    <text class="s" x="264" y="222">출력 = 관절 잔차(작은 보정)</text>
+
+    <rect class="bx k-neu" x="480" y="150" width="260" height="90" rx="9"/>
+    <text class="t" x="494" y="175">목표 각도</text>
+    <text class="s" x="494" y="200">서기 자세 + 시범 + 앞섬 + 잔차 × 배율</text>
+    <text class="s" x="494" y="222">+ 뒷다리 미리 밀기 → 한계에서 자름</text>
+
+    <!-- 줄 B: 관측 · sim -->
+    <rect class="bx k-est" x="250" y="290" width="190" height="90" rx="9"/>
+    <text class="t c-est" x="264" y="315">관측 · 짧은 이력</text>
+    <text class="s" x="264" y="340">IMU · 관절 각도·속도·토크</text>
+    <text class="s" x="264" y="362">지난 잔차 · 걸음 위상</text>
+
+    <rect class="bx k-hw" x="480" y="290" width="260" height="90" rx="9"/>
+    <text class="t c-hw" x="494" y="315">물리 sim</text>
+    <text class="s" x="494" y="340">모터 위치 PD 로 목표 추종</text>
+    <text class="s" x="494" y="362">처짐·유격·마찰·무게중심 무작위</text>
+
+    <!-- 줄 C: 채점표 · AMP 판별기 -->
+    <rect class="bx k-exec" x="40" y="420" width="400" height="140" rx="9"/>
+    <text class="t c-exec" x="54" y="445">채점표 (보상)</text>
+    <text class="s" x="426" y="445" text-anchor="end">점수 = 따라 하기 + 보너스 − 감점</text>
+    <rect class="sb" x="52" y="458" width="376" height="28" rx="6"/>
+    <text x="64" y="477"><tspan font-weight="650">따라 하기</tspan><tspan class="s" dx="8">발 자리 · 관절 모양 · 몸통 · 딛는 박자</tspan></text>
+    <rect class="sb" x="52" y="490" width="376" height="28" rx="6"/>
+    <text x="64" y="509"><tspan font-weight="650">보너스</tspan><tspan class="s" dx="8">몸 속도 · 발 충분히 들기 · 부드럽게</tspan></text>
+    <rect class="sb" x="52" y="522" width="376" height="28" rx="6"/>
+    <text x="64" y="541"><tspan font-weight="650">감점</tspan><tspan class="s" dx="8">착지 충격 · 다시 딛기 · 발 폭 · 한계 걸림</tspan></text>
+
+    <g class="dim">
+      <rect class="bx k-neu off" x="480" y="420" width="260" height="140" rx="9"/>
+      <text class="t s" x="494" y="445">AMP 판별기</text>
+      <g class="rt r-neu"><rect x="684" y="432" width="48" height="17" rx="5"/><text x="708" y="444.5" text-anchor="middle">가중 0</text></g>
+      <text class="s" x="494" y="470">진짜 = 시범 구간</text>
+      <text class="s" x="494" y="490">가짜 = 정책 상태 구간</text>
+      <text class="s" x="494" y="510">→ 스타일 보상</text>
+      <text class="s" x="494" y="540">코드에 남아 있고 지금은 꺼짐</text>
+    </g>
+
+    <!-- 오른쪽: 판정 → 묶음 → 실기 -->
+    <rect class="bx k-est" x="792" y="150" width="186" height="112" rx="9"/>
+    <g class="num"><circle cx="808" cy="168" r="9"/><text x="808" y="172" text-anchor="middle">3</text></g>
+    <text class="t c-est" x="823" y="173">판정 sim</text>
+    <text class="s" x="804" y="198">MuJoCo 판정 플랜트</text>
+    <text class="s" x="804" y="218">여러 대 × 나쁜 조건들</text>
+    <text class="s" x="804" y="240">합격한 회차만 넘김</text>
+
+    <rect class="bx k-neu" x="792" y="300" width="186" height="70" rx="9"/>
+    <g class="num"><circle cx="808" cy="318" r="9"/><text x="808" y="322" text-anchor="middle">4</text></g>
+    <text class="t" x="823" y="323">배포 묶음</text>
+    <text class="s" x="804" y="350">서기 + 걷기 한 모델</text>
+
+    <rect class="bx k-hw" x="792" y="410" width="186" height="130" rx="9"/>
+    <g class="num"><circle cx="808" cy="428" r="9"/><text x="808" y="432" text-anchor="middle">5</text></g>
+    <text class="t c-hw" x="823" y="433">실기</text>
+    <text class="s" x="804" y="458">정책 50 Hz · PD 1 kHz</text>
+    <text class="s" x="804" y="478">처짐 보정은 앞섬 표 안</text>
+    <text class="s" x="804" y="502">+ 영점 어긋난 관절</text>
+    <text class="s" x="804" y="522">기계 오프셋을 목표에 더함</text>
+
+    <!-- 신호 -->
+    <path class="a" d="M210 195 H248" marker-end="url(#amp-ma)"/><text class="lab" x="229" y="187" text-anchor="middle">갱신</text>
+    <path class="a" d="M440 195 H478" marker-end="url(#amp-ma)"/><text class="lab" x="459" y="187" text-anchor="middle">잔차</text>
+    <path class="a" d="M615 96 V148" marker-end="url(#amp-ma)"/><text class="lab" x="623" y="129">시범 · 앞섬</text>
+    <path class="a" d="M610 240 V288" marker-end="url(#amp-ma)"/><text class="lab" x="618" y="268">위치 목표</text>
+    <path class="a-st" d="M480 335 H442" marker-end="url(#amp-ms)"/><text class="lab" x="461" y="327" text-anchor="middle">상태</text>
+    <path class="a-st" d="M345 290 V242" marker-end="url(#amp-ms)"/>
+    <path class="a-st" d="M690 380 V418" marker-end="url(#amp-ms)"/><text class="lab" x="698" y="403">상태 구간</text>
+    <path class="a-st" d="M530 380 V400 H240 V418" marker-end="url(#amp-ms)"/><text class="lab" x="385" y="404" text-anchor="middle">상태 · 명령</text>
+    <path class="a-off" d="M480 490 H442" marker-end="url(#amp-ma)"/><text class="lab" x="461" y="482" text-anchor="middle">× 0</text>
+    <path class="a" d="M125 420 V242" marker-end="url(#amp-ma)"/><text class="lab" x="133" y="335">보상 합</text>
+    <path class="a" d="M740 205 H790" marker-end="url(#amp-ma)"/><text class="lab" x="765" y="197" text-anchor="middle">정책</text>
+    <path class="a" d="M885 262 V298" marker-end="url(#amp-ma)"/>
+    <path class="a" d="M885 370 V408" marker-end="url(#amp-ma)"/>
+
+    <!-- 범례 -->
+    <line class="a" x1="24" y1="592" x2="56" y2="592"/><text class="s" x="64" y="596">학습 신호 · 명령</text>
+    <line class="a-st" x1="184" y1="592" x2="216" y2="592"/><text class="s" x="224" y="596">상태 · 관측</text>
+    <line class="a-off" x1="324" y1="592" x2="356" y2="592"/><text class="s" x="364" y="596">꺼진 경로 (가중 0)</text>
+    <g class="num"><circle cx="512" cy="592" r="9"/><text x="512" y="596" text-anchor="middle">1</text></g>
+    <text class="s" x="527" y="596">흐름 순서: 시범 → 학습 → 판정 → 묶음 → 실기</text>
+  </svg>
+  </div>
+  <ul class="amp-notes">
+    <li><b>시범 + 앞섬 위에 잔차만.</b> 정책은 걸음을 처음부터 만들지 않고, 시간표처럼 재생되는 시범 각도와 앞섬 표 위에 배율을 곱한 작은 보정만 더합니다. 앞섬 표는 시범을 따라가는 데 드는 토크(역동역학)를 위치로 환산한 값에, 실기에서 찾은 보정(엉덩이 바깥 상수 · 앞발 들기 직전 뒷다리 미리 펴기)을 합친 것입니다.</li>
+    <li><b>AMP 는 꺼져 있음.</b> 판별기가 시범 구간과 정책 구간을 가르는 구조는 남아 있지만 보상 가중이 0 이라, 학습 신호는 채점표뿐입니다.</li>
+    <li><b>판정으로 고르고 실기에서 보정.</b> 학습 점수가 아니라 실기를 닮게 맞춘 판정 sim 결과로 회차를 고릅니다. 실기에서는 기계 영점이 어긋난 관절만 목표에 오프셋을 더해 맞춥니다.</li>
+  </ul>
+  <h3 class="subfig" id="mlp-h">정책 MLP 한 틱 · 50 Hz</h3>
+  <p class="hint sub">위 그림의 정책 π 를 펼친 것입니다. 관측을 쌓아 MLP 에 넣고, 나온 잔차에 배율을 곱해 시범 각도·앞섬 표에 더해 위치 목표를 만듭니다.</p>
+  <div class="figwrap">
+  <svg class="arch" id="mlp" viewBox="0 0 1000 580" role="img" aria-labelledby="mlp-t mlp-d">
+    <title id="mlp-t">정책 MLP 추론 파이프라인</title>
+    <desc id="mlp-d">매 틱 IMU 의 중력 방향과 자이로, 관절 각도·속도·토크, 직전 잔차, 몸통 명령, 걸음 정보로 관측 한 틱을 만들고 0.5 s 이력을 쌓아 MLP 에 넣는다. MLP 는 은닉층 두 개를 거쳐 16 관절 잔차를 내고, 범위를 자르고 배율을 곱한 잔차에 서기 자세·시범 각도·앞섬 표와 뒷다리 미리 밀기, 실기에서는 영점 오프셋을 더해 관절 한계로 자른 위치 목표를 만든다. 서기 정책과는 걷기 시작과 멈춤 때 섞어 넘긴다. 목표는 UDP 로 C++ 브리지에 가서 1 kHz 로 공유메모리와 EtherCAT 을 거쳐 드라이버 PD 가 추종하고, 센서 값이 다음 관측으로 돌아온다. 학습 때는 같은 크기 가치망과 PPO, CAPS 로 갱신한다.</desc>
+    <defs><marker id="mlp-ma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker><marker id="mlp-ms" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah-st" d="M0,0 L10,5 L0,10 z"/></marker><marker id="mlp-mh" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="ah-hw" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+    <!-- 위: 시범 -->
+    <rect class="bx k-cmd" x="540" y="14" width="224" height="72" rx="9"/>
+    <text class="t c-cmd" x="554" y="36">시범 + 앞섬 표 + 미리 밀기</text>
+    <text class="s" x="554" y="58">클립·앞섬 표를 시간표처럼 재생</text>
+    <text class="s" x="554" y="77">스윙 직전 지지 뒷다리 밀기</text>
+
+    <!-- 묶음 -->
+    <rect class="grp" x="14" y="104" width="760" height="348" rx="12"/>
+    <text class="gl" x="218" y="124">정책 런타임 · Python · 50 Hz</text>
+    <rect class="grp" x="784" y="104" width="202" height="348" rx="12"/>
+    <text class="gl" x="798" y="124">구동 · 1 kHz</text>
+    <text class="s" x="798" y="160">공유메모리부터는</text>
+    <text class="s" x="798" y="180">제어기와 같은 통신 경로</text>
+    <text class="s" x="798" y="200">(맨 위 구조도 6단계)</text>
+
+    <!-- 관측 -->
+    <rect class="bx k-est" x="28" y="136" width="172" height="236" rx="9"/>
+    <text class="t c-est" x="40" y="158">관측 · 한 틱</text>
+    <text class="s" x="40" y="184">중력 방향</text><text class="m" x="188" y="184" text-anchor="end">3</text><text class="s" x="40" y="206">자이로</text><text class="m" x="188" y="206" text-anchor="end">3</text><text class="s" x="40" y="228">관절 각도</text><text class="m" x="188" y="228" text-anchor="end">16</text><text class="s" x="40" y="250">관절 속도</text><text class="m" x="188" y="250" text-anchor="end">16</text><text class="s" x="40" y="272">관절 토크</text><text class="m" x="188" y="272" text-anchor="end">16</text><text class="s" x="40" y="294">직전 잔차</text><text class="m" x="188" y="294" text-anchor="end">16</text><text class="s" x="40" y="316">몸통 명령</text><text class="m" x="188" y="316" text-anchor="end">4</text><text class="s" x="40" y="338">걸음 정보</text><text class="m" x="188" y="338" text-anchor="end">7</text>
+    <text class="s" x="52" y="358">걷기 · 위상 · 스윙 · 보폭</text>
+
+    <rect class="bx k-est" x="218" y="210" width="82" height="96" rx="9"/>
+    <text class="t c-est" x="230" y="232">이력</text>
+    <text class="s" x="230" y="254">0.5 s</text>
+    <text class="s" x="230" y="274">틱마다</text>
+    <text class="s" x="230" y="294">밀어 넣기</text>
+
+    <!-- MLP -->
+    <rect class="bx k-plan" x="318" y="150" width="202" height="212" rx="9"/>
+    <text class="t c-plan" x="330" y="172">정책 MLP</text>
+    <text class="s" x="330" y="192">은닉층 2개 · 출력 = 잔차</text>
+    <g class="nn"><line x1="350" y1="230" x2="388" y2="216"/><line x1="350" y1="230" x2="388" y2="238"/><line x1="350" y1="230" x2="388" y2="260"/><line x1="350" y1="230" x2="388" y2="282"/><line x1="350" y1="230" x2="388" y2="304"/><line x1="350" y1="230" x2="388" y2="326"/><line x1="350" y1="257" x2="388" y2="216"/><line x1="350" y1="257" x2="388" y2="238"/><line x1="350" y1="257" x2="388" y2="260"/><line x1="350" y1="257" x2="388" y2="282"/><line x1="350" y1="257" x2="388" y2="304"/><line x1="350" y1="257" x2="388" y2="326"/><line x1="350" y1="284" x2="388" y2="216"/><line x1="350" y1="284" x2="388" y2="238"/><line x1="350" y1="284" x2="388" y2="260"/><line x1="350" y1="284" x2="388" y2="282"/><line x1="350" y1="284" x2="388" y2="304"/><line x1="350" y1="284" x2="388" y2="326"/><line x1="350" y1="311" x2="388" y2="216"/><line x1="350" y1="311" x2="388" y2="238"/><line x1="350" y1="311" x2="388" y2="260"/><line x1="350" y1="311" x2="388" y2="282"/><line x1="350" y1="311" x2="388" y2="304"/><line x1="350" y1="311" x2="388" y2="326"/><line x1="400" y1="216" x2="438" y2="216"/><line x1="400" y1="216" x2="438" y2="238"/><line x1="400" y1="216" x2="438" y2="260"/><line x1="400" y1="216" x2="438" y2="282"/><line x1="400" y1="216" x2="438" y2="304"/><line x1="400" y1="216" x2="438" y2="326"/><line x1="400" y1="238" x2="438" y2="216"/><line x1="400" y1="238" x2="438" y2="238"/><line x1="400" y1="238" x2="438" y2="260"/><line x1="400" y1="238" x2="438" y2="282"/><line x1="400" y1="238" x2="438" y2="304"/><line x1="400" y1="238" x2="438" y2="326"/><line x1="400" y1="260" x2="438" y2="216"/><line x1="400" y1="260" x2="438" y2="238"/><line x1="400" y1="260" x2="438" y2="260"/><line x1="400" y1="260" x2="438" y2="282"/><line x1="400" y1="260" x2="438" y2="304"/><line x1="400" y1="260" x2="438" y2="326"/><line x1="400" y1="282" x2="438" y2="216"/><line x1="400" y1="282" x2="438" y2="238"/><line x1="400" y1="282" x2="438" y2="260"/><line x1="400" y1="282" x2="438" y2="282"/><line x1="400" y1="282" x2="438" y2="304"/><line x1="400" y1="282" x2="438" y2="326"/><line x1="400" y1="304" x2="438" y2="216"/><line x1="400" y1="304" x2="438" y2="238"/><line x1="400" y1="304" x2="438" y2="260"/><line x1="400" y1="304" x2="438" y2="282"/><line x1="400" y1="304" x2="438" y2="304"/><line x1="400" y1="304" x2="438" y2="326"/><line x1="400" y1="326" x2="438" y2="216"/><line x1="400" y1="326" x2="438" y2="238"/><line x1="400" y1="326" x2="438" y2="260"/><line x1="400" y1="326" x2="438" y2="282"/><line x1="400" y1="326" x2="438" y2="304"/><line x1="400" y1="326" x2="438" y2="326"/><line x1="450" y1="216" x2="488" y2="238"/><line x1="450" y1="216" x2="488" y2="260"/><line x1="450" y1="216" x2="488" y2="282"/><line x1="450" y1="216" x2="488" y2="304"/><line x1="450" y1="238" x2="488" y2="238"/><line x1="450" y1="238" x2="488" y2="260"/><line x1="450" y1="238" x2="488" y2="282"/><line x1="450" y1="238" x2="488" y2="304"/><line x1="450" y1="260" x2="488" y2="238"/><line x1="450" y1="260" x2="488" y2="260"/><line x1="450" y1="260" x2="488" y2="282"/><line x1="450" y1="260" x2="488" y2="304"/><line x1="450" y1="282" x2="488" y2="238"/><line x1="450" y1="282" x2="488" y2="260"/><line x1="450" y1="282" x2="488" y2="282"/><line x1="450" y1="282" x2="488" y2="304"/><line x1="450" y1="304" x2="488" y2="238"/><line x1="450" y1="304" x2="488" y2="260"/><line x1="450" y1="304" x2="488" y2="282"/><line x1="450" y1="304" x2="488" y2="304"/><line x1="450" y1="326" x2="488" y2="238"/><line x1="450" y1="326" x2="488" y2="260"/><line x1="450" y1="326" x2="488" y2="282"/><line x1="450" y1="326" x2="488" y2="304"/><rect class="nnin" x="338" y="212" width="12" height="118" rx="3"/><circle cx="394" cy="216" r="6"/><circle cx="394" cy="238" r="6"/><circle cx="394" cy="260" r="6"/><circle cx="394" cy="282" r="6"/><circle cx="394" cy="304" r="6"/><circle cx="394" cy="326" r="6"/><circle cx="444" cy="216" r="6"/><circle cx="444" cy="238" r="6"/><circle cx="444" cy="260" r="6"/><circle cx="444" cy="282" r="6"/><circle cx="444" cy="304" r="6"/><circle cx="444" cy="326" r="6"/><circle cx="494" cy="238" r="6"/><circle cx="494" cy="260" r="6"/><circle cx="494" cy="282" r="6"/><circle cx="494" cy="304" r="6"/></g>
+    <text class="s" x="344" y="350" text-anchor="middle">입력</text>
+    <text class="s" x="394" y="350" text-anchor="middle">은닉 1</text>
+    <text class="s" x="444" y="350" text-anchor="middle">은닉 2</text>
+    <text class="s" x="494" y="350" text-anchor="middle">출력</text>
+
+    <rect class="bx k-plan" x="538" y="226" width="84" height="72" rx="9"/>
+    <text class="t c-plan" x="550" y="248">잔차</text>
+    <text class="s" x="550" y="268">범위 제한</text>
+    <text class="s" x="550" y="288">× 배율</text>
+
+    <circle class="bx k-neu" cx="650" cy="262" r="14"/>
+    <text class="t" x="650" y="267" text-anchor="middle">+</text>
+
+    <rect class="bx k-neu" x="680" y="226" width="84" height="72" rx="9"/>
+    <text class="t" x="692" y="248">목표 q*</text>
+    <text class="s" x="692" y="268">16 관절</text>
+    <text class="s" x="692" y="288">한계 자름</text>
+
+    <rect class="bx k-neu off" x="588" y="318" width="124" height="46" rx="8"/>
+    <text class="t2" x="600" y="337">영점 오프셋</text>
+    <text class="s" x="600" y="355">실기 배포 때만</text>
+
+    <rect class="bx k-neu" x="538" y="380" width="226" height="56" rx="9"/>
+    <text class="t2" x="550" y="401">서기 정책 (별도 MLP)</text>
+    <text class="s" x="550" y="422">걷기 시작·멈출 때 섞어 넘김</text>
+
+    <!-- 구동 -->
+    <rect class="bx k-hw" x="798" y="226" width="174" height="72" rx="9"/>
+    <text class="t c-hw" x="812" y="248">C++ 브리지</text>
+    <text class="s" x="812" y="268">50 Hz 목표 → 1 kHz</text>
+    <text class="s" x="812" y="288">공유메모리 → EtherCAT</text>
+    <rect class="bx k-hw" x="798" y="316" width="174" height="56" rx="9"/>
+    <text class="t c-hw" x="812" y="338">드라이버 PD</text>
+    <text class="s" x="812" y="359">위치 추종 · 게인 고정</text>
+    <rect class="bx k-hw" x="798" y="388" width="174" height="56" rx="9"/>
+    <text class="t c-hw" x="812" y="410">로봇 · 센서</text>
+    <text class="s" x="812" y="431">IMU · 엔코더 · 토크</text>
+
+    <!-- 신호 -->
+    <path class="a" d="M540 50 H114 V134" marker-end="url(#mlp-ma)"/><text class="lab ls" x="330" y="44" text-anchor="middle">위상 · 보폭 → 걸음 정보</text>
+    <path class="a" d="M650 86 V246" marker-end="url(#mlp-ma)"/>
+    <path class="a" d="M200 258 H216" marker-end="url(#mlp-ma)"/>
+    <path class="a" d="M300 258 H316" marker-end="url(#mlp-ma)"/>
+    <path class="a" d="M520 262 H536" marker-end="url(#mlp-ma)"/>
+    <path class="a" d="M622 262 H634" marker-end="url(#mlp-ma)"/>
+    <path class="a" d="M664 262 H678" marker-end="url(#mlp-ma)"/>
+    <path class="a" d="M650 318 V278" marker-end="url(#mlp-ma)"/>
+    <path class="a" d="M740 380 V300" marker-end="url(#mlp-ma)"/>
+    <path class="a" d="M764 262 H796" marker-end="url(#mlp-ma)"/><text class="lab" x="780" y="254" text-anchor="middle">UDP</text>
+    <path class="a-hw" d="M885 298 V314" marker-end="url(#mlp-mh)"/>
+    <path class="a-hw" d="M885 372 V386" marker-end="url(#mlp-mh)"/>
+    <path class="a-st" d="M885 444 V468 H114 V374" marker-end="url(#mlp-ms)"/><text class="lab ls" x="470" y="464" text-anchor="middle">상태 → 다음 틱 관측</text>
+
+    <!-- 학습 때만 -->
+    <rect class="grp off" x="14" y="484" width="972" height="56" rx="10"/>
+    <text class="gl" x="28" y="506">학습 때만</text>
+    <text class="s" x="120" y="506">같은 크기 가치망(critic)이 보상 합을 예측 · PPO 로 두 망 갱신 · CAPS 로 출력 떨림 규제</text>
+    <text class="s" x="120" y="527">보상 = 시범 따라 하기 채점표 · AMP 판별기는 구조에만 있고 가중 0</text>
+
+    <!-- 범례 -->
+    <line class="a" x1="24" y1="562" x2="56" y2="562"/><text class="s" x="64" y="566">계산 · 명령</text>
+    <line class="a-st" x1="170" y1="562" x2="202" y2="562"/><text class="s" x="210" y="566">상태 · 관측</text>
+    <line class="a-hw" x1="316" y1="562" x2="348" y2="562"/><text class="s" x="356" y="566">실시간 통신</text>
+    <rect class="bx k-neu off" x="460" y="553" width="32" height="18" rx="5"/><text class="s" x="500" y="566">실기 배포 때만</text>
+    <rect class="grp off" x="620" y="553" width="32" height="18" rx="5"/><text class="s" x="660" y="566">학습 때만</text>
+  </svg>
+  </div>
+  <ul class="amp-notes">
+    <li><b>입력은 몸 안 센서만.</b> 중력·자이로(IMU), 관절 각도·속도·토크, 직전 잔차, 명령, 걸음 정보를 0.5 s 쌓아 넣습니다. 몸통 속도·위치 추정값은 관측에 없습니다.</li>
+    <li><b>출력은 잔차뿐.</b> MLP 는 16 관절 잔차만 내고, 배율을 곱한 뒤 시범 각도·앞섬 표·미리 밀기(실기에선 영점 오프셋까지)를 더해 위치 목표가 됩니다. 토크 FF 없이 드라이버 PD 가 따라갑니다.</li>
+    <li><b>두 속도로 나눔.</b> 정책은 Python 에서 50 Hz 로 목표를 내고, C++ 브리지가 1 kHz 로 공유메모리에 넣습니다. 학습 때는 같은 크기 가치망과 PPO·CAPS 로 갱신합니다.</li>
+  </ul>
+</section>
+
+<section class="fig" aria-labelledby="csp-h">
+  <div class="fighead">
+    <h2 id="csp-h">스킬 디코더 정책 · APT 계열</h2>
+    <p class="hint">같은 팀의 다른 정책 계열(팀 작업)입니다. 기준 동작을 행동 안에 두는 구조로, 정책이 스킬 코드를 고르면 얼린 디코더가 기준 관절각을 만듭니다. 실기판은 trot 전용입니다(걷기 칸은 막음).</p>
+  </div>
+  <div class="figwrap">
+  <svg class="arch" id="csp" viewBox="0 0 1000 660" role="img" aria-labelledby="csp-t csp-d">
+    <title id="csp-t">스킬 디코더 정책 구성도</title>
+    <desc id="csp-d">속도 명령으로 허용할 스킬 칸을 정하고, 중력·명령·관절 각도와 속도·직전 잔차·추종 오차·유지 코드·허용 칸·유지 위상으로 관측을 만들어 10 틱 이력과 함께 정책 MLP 에 넣는다. MLP 는 두 머리로 스킬 코드 레벨과 16 관절 잔차를 낸다. 코드는 10 틱마다 채택되어 얼린 스킬 디코더가 기준 관절각 q_ref 를 만들고, 역동역학 보정 MLP 가 상태와 기준으로 위치 보정 g_ID 를 낸다. 목표 q* 는 q_ref 와 g_ID 와 잔차의 합을 관절 한계로 자른 것이고, UDP 로 C++ 브리지에 가서 1 kHz 로 드라이버 PD 가 추종한다. 학습은 스킬 토크나이저로 디코더를 먼저 만든 뒤 PPO 로 코드와 잔차 정책을 학습한다. 실기판은 서기, 속도별 trot, trot 출발·정지 칸만 허용한다.</desc>
+    <defs><marker id="csp-ma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker><marker id="csp-ms" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah-st" d="M0,0 L10,5 L0,10 z"/></marker><marker id="csp-mh" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="ah-hw" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+    <!-- 명령 -->
+    <rect class="bx k-cmd" x="28" y="14" width="272" height="72" rx="9"/>
+    <text class="t c-cmd" x="42" y="36">속도 명령</text>
+    <text class="s" x="42" y="58">vx · yaw → 허용할 스킬 칸 고르기</text>
+    <text class="s" x="42" y="77">실기판: 서기 · trot · 출발 · 정지만</text>
+
+    <!-- 묶음 -->
+    <rect class="grp" x="14" y="104" width="792" height="418" rx="12"/>
+    <text class="gl" x="320" y="124">정책 런타임 · Python · 50 Hz</text>
+    <rect class="grp" x="816" y="104" width="170" height="418" rx="12"/>
+    <text class="gl" x="830" y="124">구동 · 1 kHz</text>
+    <text class="s" x="830" y="160">공유메모리부터는</text>
+    <text class="s" x="830" y="180">제어기와 같은</text>
+    <text class="s" x="830" y="200">통신 경로</text>
+
+    <!-- 관측 · 이력 -->
+    <rect class="bx k-est" x="28" y="136" width="168" height="236" rx="9"/>
+    <text class="t c-est" x="40" y="158">관측 · 한 틱</text>
+    <text class="s" x="40" y="182">중력</text><text class="m" x="184" y="182" text-anchor="end">3</text><text class="s" x="40" y="204">명령</text><text class="m" x="184" y="204" text-anchor="end">3</text><text class="s" x="40" y="226">관절 각도</text><text class="m" x="184" y="226" text-anchor="end">16</text><text class="s" x="40" y="248">관절 속도</text><text class="m" x="184" y="248" text-anchor="end">16</text><text class="s" x="40" y="270">직전 잔차</text><text class="m" x="184" y="270" text-anchor="end">16</text><text class="s" x="40" y="292">추종 오차</text><text class="m" x="184" y="292" text-anchor="end">16</text><text class="s" x="40" y="314">유지 코드</text><text class="m" x="184" y="314" text-anchor="end">36</text><text class="s" x="40" y="336">허용 칸</text><text class="m" x="184" y="336" text-anchor="end">12</text><text class="s" x="40" y="358">유지 위상</text><text class="m" x="184" y="358" text-anchor="end">1</text>
+    <rect class="bx k-est" x="212" y="216" width="76" height="84" rx="9"/>
+    <text class="t c-est" x="224" y="238">이력</text>
+    <text class="s" x="224" y="260">10 틱</text>
+    <text class="s" x="224" y="280">0.2 s</text>
+
+    <!-- 정책 MLP -->
+    <rect class="bx k-plan" x="304" y="150" width="148" height="222" rx="9"/>
+    <text class="t c-plan" x="316" y="172">정책 MLP</text>
+    <text class="s" x="316" y="192">머리 두 개</text>
+    <g class="nn"><line x1="328" y1="232" x2="354" y2="216"/><line x1="328" y1="232" x2="354" y2="238"/><line x1="328" y1="232" x2="354" y2="260"/><line x1="328" y1="232" x2="354" y2="282"/><line x1="328" y1="232" x2="354" y2="304"/><line x1="328" y1="232" x2="354" y2="326"/><line x1="328" y1="262" x2="354" y2="216"/><line x1="328" y1="262" x2="354" y2="238"/><line x1="328" y1="262" x2="354" y2="260"/><line x1="328" y1="262" x2="354" y2="282"/><line x1="328" y1="262" x2="354" y2="304"/><line x1="328" y1="262" x2="354" y2="326"/><line x1="328" y1="292" x2="354" y2="216"/><line x1="328" y1="292" x2="354" y2="238"/><line x1="328" y1="292" x2="354" y2="260"/><line x1="328" y1="292" x2="354" y2="282"/><line x1="328" y1="292" x2="354" y2="304"/><line x1="328" y1="292" x2="354" y2="326"/><line x1="328" y1="322" x2="354" y2="216"/><line x1="328" y1="322" x2="354" y2="238"/><line x1="328" y1="322" x2="354" y2="260"/><line x1="328" y1="322" x2="354" y2="282"/><line x1="328" y1="322" x2="354" y2="304"/><line x1="328" y1="322" x2="354" y2="326"/><line x1="366" y1="216" x2="390" y2="216"/><line x1="366" y1="216" x2="390" y2="238"/><line x1="366" y1="216" x2="390" y2="260"/><line x1="366" y1="216" x2="390" y2="282"/><line x1="366" y1="216" x2="390" y2="304"/><line x1="366" y1="216" x2="390" y2="326"/><line x1="366" y1="238" x2="390" y2="216"/><line x1="366" y1="238" x2="390" y2="238"/><line x1="366" y1="238" x2="390" y2="260"/><line x1="366" y1="238" x2="390" y2="282"/><line x1="366" y1="238" x2="390" y2="304"/><line x1="366" y1="238" x2="390" y2="326"/><line x1="366" y1="260" x2="390" y2="216"/><line x1="366" y1="260" x2="390" y2="238"/><line x1="366" y1="260" x2="390" y2="260"/><line x1="366" y1="260" x2="390" y2="282"/><line x1="366" y1="260" x2="390" y2="304"/><line x1="366" y1="260" x2="390" y2="326"/><line x1="366" y1="282" x2="390" y2="216"/><line x1="366" y1="282" x2="390" y2="238"/><line x1="366" y1="282" x2="390" y2="260"/><line x1="366" y1="282" x2="390" y2="282"/><line x1="366" y1="282" x2="390" y2="304"/><line x1="366" y1="282" x2="390" y2="326"/><line x1="366" y1="304" x2="390" y2="216"/><line x1="366" y1="304" x2="390" y2="238"/><line x1="366" y1="304" x2="390" y2="260"/><line x1="366" y1="304" x2="390" y2="282"/><line x1="366" y1="304" x2="390" y2="304"/><line x1="366" y1="304" x2="390" y2="326"/><line x1="366" y1="326" x2="390" y2="216"/><line x1="366" y1="326" x2="390" y2="238"/><line x1="366" y1="326" x2="390" y2="260"/><line x1="366" y1="326" x2="390" y2="282"/><line x1="366" y1="326" x2="390" y2="304"/><line x1="366" y1="326" x2="390" y2="326"/><line x1="402" y1="216" x2="428" y2="222"/><line x1="402" y1="216" x2="428" y2="240"/><line x1="402" y1="216" x2="428" y2="258"/><line x1="402" y1="216" x2="428" y2="296"/><line x1="402" y1="216" x2="428" y2="314"/><line x1="402" y1="216" x2="428" y2="332"/><line x1="402" y1="238" x2="428" y2="222"/><line x1="402" y1="238" x2="428" y2="240"/><line x1="402" y1="238" x2="428" y2="258"/><line x1="402" y1="238" x2="428" y2="296"/><line x1="402" y1="238" x2="428" y2="314"/><line x1="402" y1="238" x2="428" y2="332"/><line x1="402" y1="260" x2="428" y2="222"/><line x1="402" y1="260" x2="428" y2="240"/><line x1="402" y1="260" x2="428" y2="258"/><line x1="402" y1="260" x2="428" y2="296"/><line x1="402" y1="260" x2="428" y2="314"/><line x1="402" y1="260" x2="428" y2="332"/><line x1="402" y1="282" x2="428" y2="222"/><line x1="402" y1="282" x2="428" y2="240"/><line x1="402" y1="282" x2="428" y2="258"/><line x1="402" y1="282" x2="428" y2="296"/><line x1="402" y1="282" x2="428" y2="314"/><line x1="402" y1="282" x2="428" y2="332"/><line x1="402" y1="304" x2="428" y2="222"/><line x1="402" y1="304" x2="428" y2="240"/><line x1="402" y1="304" x2="428" y2="258"/><line x1="402" y1="304" x2="428" y2="296"/><line x1="402" y1="304" x2="428" y2="314"/><line x1="402" y1="304" x2="428" y2="332"/><line x1="402" y1="326" x2="428" y2="222"/><line x1="402" y1="326" x2="428" y2="240"/><line x1="402" y1="326" x2="428" y2="258"/><line x1="402" y1="326" x2="428" y2="296"/><line x1="402" y1="326" x2="428" y2="314"/><line x1="402" y1="326" x2="428" y2="332"/><rect class="nnin" x="316" y="212" width="12" height="118" rx="3"/><circle cx="360" cy="216" r="6"/><circle cx="360" cy="238" r="6"/><circle cx="360" cy="260" r="6"/><circle cx="360" cy="282" r="6"/><circle cx="360" cy="304" r="6"/><circle cx="360" cy="326" r="6"/><circle cx="396" cy="216" r="6"/><circle cx="396" cy="238" r="6"/><circle cx="396" cy="260" r="6"/><circle cx="396" cy="282" r="6"/><circle cx="396" cy="304" r="6"/><circle cx="396" cy="326" r="6"/><circle cx="434" cy="222" r="6"/><circle cx="434" cy="240" r="6"/><circle cx="434" cy="258" r="6"/><circle cx="434" cy="296" r="6"/><circle cx="434" cy="314" r="6"/><circle cx="434" cy="332" r="6"/></g>
+    <text class="s" x="322" y="362" text-anchor="middle">입력</text>
+    <text class="s" x="378" y="362" text-anchor="middle">은닉 2층</text>
+    <text class="s" x="434" y="362" text-anchor="middle">출력</text>
+
+    <rect class="bx k-plan" x="470" y="196" width="120" height="66" rx="9"/>
+    <text class="t c-plan" x="482" y="218">코드 유지</text>
+    <text class="s" x="482" y="238">10 틱마다 채택</text>
+    <text class="s" x="482" y="255">축 3개 레벨</text>
+
+    <rect class="bx k-plan" x="470" y="290" width="120" height="66" rx="9"/>
+    <text class="t c-plan" x="482" y="312">잔차</text>
+    <text class="s" x="482" y="332">tanh · 범위 제한</text>
+    <text class="s" x="482" y="350">16 관절</text>
+
+    <rect class="bx k-cmd" x="608" y="196" width="144" height="66" rx="9"/>
+    <text class="t c-cmd" x="620" y="218">스킬 디코더 (얼림)</text>
+    <text class="s" x="620" y="238">코드 → 기준 각 q_ref</text>
+    <text class="s" x="620" y="255">자기 출력 되먹임</text>
+
+    <rect class="bx k-exec" x="608" y="290" width="144" height="82" rx="9"/>
+    <text class="t c-exec" x="620" y="312">ID 보정 MLP</text>
+    <text class="s" x="620" y="333">상태·gyro·q_ref−q</text>
+    <text class="s" x="620" y="354">→ 위치 보정 g_ID</text>
+
+    <circle class="bx k-neu" cx="680" cy="420" r="14"/>
+    <text class="t" x="680" y="425" text-anchor="middle">+</text>
+
+    <rect class="bx k-neu" x="620" y="452" width="120" height="56" rx="9"/>
+    <text class="t" x="632" y="474">목표 q*</text>
+    <text class="s" x="632" y="496">관절 한계로 자름</text>
+
+    <!-- 구동 -->
+    <rect class="bx k-hw" x="830" y="260" width="142" height="56" rx="9"/>
+    <text class="t c-hw" x="842" y="282">C++ 브리지</text>
+    <text class="s" x="842" y="303">1 kHz · 공유메모리</text>
+    <rect class="bx k-hw" x="830" y="356" width="142" height="56" rx="9"/>
+    <text class="t c-hw" x="842" y="378">드라이버 PD</text>
+    <text class="s" x="842" y="399">위치 추종</text>
+    <rect class="bx k-hw" x="830" y="452" width="142" height="56" rx="9"/>
+    <text class="t c-hw" x="842" y="474">로봇 · 센서</text>
+    <text class="s" x="842" y="495">IMU · 엔코더</text>
+
+    <!-- 신호 -->
+    <path class="a" d="M114 86 V134" marker-end="url(#csp-ma)"/><text class="lab ls" x="122" y="100">명령 · 허용 칸</text>
+    <path class="a" d="M196 258 H210" marker-end="url(#csp-ma)"/>
+    <path class="a" d="M288 258 H302" marker-end="url(#csp-ma)"/>
+    <path class="a" d="M452 229 H468" marker-end="url(#csp-ma)"/>
+    <path class="a" d="M452 323 H468" marker-end="url(#csp-ma)"/>
+    <path class="a" d="M590 229 H606" marker-end="url(#csp-ma)"/>
+    <path class="a" d="M680 262 V288" marker-end="url(#csp-ma)"/>
+    <path class="a" d="M752 229 H780 V420 H696" marker-end="url(#csp-ma)"/><text class="lab" x="772" y="214" text-anchor="middle">q_ref</text>
+    <path class="a" d="M680 372 V404" marker-end="url(#csp-ma)"/><text class="lab" x="688" y="392">g_ID</text>
+    <path class="a" d="M530 356 V420 H664" marker-end="url(#csp-ma)"/><text class="lab" x="596" y="412" text-anchor="middle">잔차</text>
+    <path class="a" d="M680 434 V450" marker-end="url(#csp-ma)"/>
+    <path class="a" d="M740 480 H798 V288 H828" marker-end="url(#csp-ma)"/><text class="lab" x="770" y="472" text-anchor="middle">UDP</text>
+    <path class="a-hw" d="M901 316 V354" marker-end="url(#csp-mh)"/>
+    <path class="a-hw" d="M901 412 V450" marker-end="url(#csp-mh)"/>
+    <path class="a-st" d="M901 508 V540 H112 V374" marker-end="url(#csp-ms)"/><text class="lab ls" x="470" y="536" text-anchor="middle">상태 → 다음 틱 관측</text>
+
+    <!-- 학습 때만 -->
+    <rect class="grp off" x="14" y="556" width="972" height="60" rx="10"/>
+    <text class="gl" x="28" y="578">학습 때만</text>
+    <text class="s" x="120" y="578">① 스킬 토크나이저: 모션 클립으로 인코더 · 양자화(코드 축 3개) · 디코더를 학습한 뒤 디코더를 얼림</text>
+    <text class="s" x="120" y="600">② PPO 로 코드 + 잔차 정책 학습 · ID 보정 망 지도학습 · 행동 지연 · 질량 · 무게중심 무작위화</text>
+
+    <!-- 범례 -->
+    <line class="a" x1="24" y1="642" x2="56" y2="642"/><text class="s" x="64" y="646">계산 · 명령</text>
+    <line class="a-st" x1="170" y1="642" x2="202" y2="642"/><text class="s" x="210" y="646">상태 · 관측</text>
+    <line class="a-hw" x1="316" y1="642" x2="348" y2="642"/><text class="s" x="356" y="646">실시간 통신</text>
+    <rect class="grp off" x="460" y="633" width="32" height="18" rx="5"/><text class="s" x="500" y="646">학습 때만</text>
+  </svg>
+  </div>
+  <ul class="amp-notes">
+    <li><b>기준 동작을 정책이 고름.</b> 시범을 시간표처럼 재생하는 대신, 정책이 0.2 s 마다 스킬 코드를 고르면 얼린 디코더가 기준 관절각을 만듭니다. 명령 속도에 맞는 칸만 허용하고, 실기판은 서기·trot 과 출발·정지 전환 칸만 열어 둡니다. 디코더용 trot 클립은 지지 발을 엉덩이 아래로 옮긴 판입니다.</li>
+    <li><b>목표 = 기준 + 보정 두 개.</b> 학습된 역동역학(ID) 망이 기준을 실제로 따라가는 데 필요한 위치 보정을 더하고, 정책 잔차가 나머지를 메웁니다.</li>
+    <li><b>위 정책과 다른 점.</b> 시범 재생 정책은 기준이 시계에 묶여 있고 뒷다리 미리 밀기·앞섬 보정을 손으로 넣었지만, 이 정책은 기준과 보정을 모두 학습된 망이 냅니다.</li>
+  </ul>
+</section>
+
+<section class="fig" aria-labelledby="mq-h">
+  <div class="fighead">
+    <h2 id="mq-h">소형 사족 RL · MPC 동작 사전 + 코드 선택</h2>
+    <p class="hint">소형 사족 로봇에서 직접 설계·학습해 실기까지 올린 정책입니다. 위 스킬 디코더 계열 구조를 따르되, 동작 사전을 같은 로봇의 MPC 기록으로 만들었습니다.</p>
+  </div>
+  <div class="figwrap">
+  <svg class="arch" id="mqpol" viewBox="0 0 1000 820" role="img" aria-labelledby="mq-t mq-d">
+    <title id="mq-t">MPC 동작 사전 기반 코드 선택 정책 구성도</title>
+    <desc id="mq-d">MPC 를 실물 플랜트 sim 에서 굴린 서기·crawl·trot 기록으로 1단계에서 동작 사전(인코더·코드·디코더)을 학습해 디코더를 얼린다. 실행 때는 제어기 안 RL 모드가 50 Hz 로 한 틱 관측을 actor 에 넣고, actor 는 범주형 코드 로짓과 관절 잔차를 낸다. 코드는 0.2 초마다 허용된 칸 안에서 고르고 유지하며, 얼린 디코더가 코드와 자기 직전 자세로 다음 기준 자세를 만든다. 기준 자세에 tanh 잔차를 작은 폭으로 더한 위치 목표가 공유메모리를 거쳐 드라이버 PD 로 간다. 서기, 비상 정지, 상태추정, 통신은 기존 제어기가 맡는다. 2단계는 PPO 로 속도 추종, 사전 따라가기, 발 들기 보상을 쓰고 실물 구동기 모델과 무작위화로 학습한다. 내보낸 파일은 C++ 검산과 판정 sim 을 거쳐 실기로 간다.</desc>
+    <defs><marker id="mq-ma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker><marker id="mq-ms" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah-st" d="M0,0 L10,5 L0,10 z"/></marker><marker id="mq-mh" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="ah-hw" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+    <!-- 위: 명령 · 동작 사전 만들기(오프라인) -->
+    <rect class="bx k-cmd" x="28" y="14" width="200" height="72" rx="9"/>
+    <text class="t c-cmd" x="42" y="36">속도 명령</text>
+    <text class="s" x="42" y="58">조종 앱 · 내비게이션</text>
+    <text class="s" x="42" y="77">명령 크기로 허용 칸을 정함</text>
+
+    <rect class="bx k-plan" x="268" y="14" width="220" height="72" rx="9"/>
+    <text class="t c-plan" x="282" y="36">MPC sim 굴림 기록</text>
+    <text class="s" x="282" y="58">서기 · crawl · trot · 실물 플랜트</text>
+    <text class="s" x="282" y="77">무게중심 · 마찰을 바꿔 가며</text>
+
+    <rect class="bx k-cmd" x="550" y="14" width="216" height="72" rx="9"/>
+    <text class="t c-cmd" x="564" y="36">동작 사전 (얼림)</text>
+    <text class="s" x="564" y="58">코드 + 직전 자세 → 다음 자세</text>
+    <text class="s" x="564" y="77">디코더 MLP · C++ 로 옮김</text>
+
+    <!-- 묶음 -->
+    <rect class="grp" x="14" y="104" width="760" height="392" rx="12"/>
+    <text class="gl" x="218" y="124">정책 · C++ · 제어기 안 RL 모드 · 50 Hz</text>
+    <rect class="grp" x="784" y="104" width="202" height="392" rx="12"/>
+    <text class="gl" x="798" y="124">제어기 셸 · 1 kHz</text>
+
+    <!-- 관측 -->
+    <rect class="bx k-est" x="28" y="140" width="176" height="300" rx="9"/>
+    <text class="t c-est" x="40" y="162">관측 · 한 틱</text>
+    <text class="s" x="40" y="186">자이로</text><text class="m" x="192" y="186" text-anchor="end">3</text><text class="s" x="40" y="208">중력 방향</text><text class="m" x="192" y="208" text-anchor="end">3</text><text class="s" x="40" y="230">관절 각도</text><text class="m" x="192" y="230" text-anchor="end">16</text><text class="s" x="40" y="252">관절 속도</text><text class="m" x="192" y="252" text-anchor="end">16</text><text class="s" x="40" y="274">명령</text><text class="m" x="192" y="274" text-anchor="end">3</text><text class="s" x="40" y="296">지금 코드</text><text class="m" x="192" y="296" text-anchor="end">5</text><text class="s" x="40" y="318">사전 − 측정 자세</text><text class="m" x="192" y="318" text-anchor="end">16</text><text class="s" x="40" y="340">코드 위상</text><text class="m" x="192" y="340" text-anchor="end">1</text><text class="s" x="40" y="362">직전 잔차</text><text class="m" x="192" y="362" text-anchor="end">16</text><text class="s" x="40" y="384">허용 칸</text><text class="m" x="192" y="384" text-anchor="end">3</text>
+    <text class="s" x="40" y="410">이력 · 추정기 없음</text>
+    <text class="s" x="40" y="428">(한 틱만 봄)</text>
+
+    <!-- actor -->
+    <rect class="bx k-plan" x="222" y="140" width="176" height="190" rx="9"/>
+    <text class="t c-plan" x="234" y="162">actor · MLP</text>
+    <text class="s" x="234" y="184">관측 → 두 갈래 출력</text>
+    <rect class="sb" x="234" y="196" width="152" height="56" rx="7"/>
+    <text class="t2" x="246" y="218">코드 · 범주형</text>
+    <text class="s" x="246" y="240">칸 3 · 세부 5 × 5</text>
+    <rect class="sb" x="234" y="262" width="152" height="56" rx="7"/>
+    <text class="t2" x="246" y="284">잔차 · 가우스</text>
+    <text class="s" x="246" y="306">16 관절</text>
+
+    <!-- 코드 결정 · 디코더 · 잔차 -->
+    <rect class="bx k-plan" x="416" y="140" width="170" height="82" rx="9"/>
+    <text class="t c-plan" x="428" y="162">코드 결정</text>
+    <text class="s" x="428" y="184">0.2 s 마다 고르고 유지</text>
+    <text class="s" x="428" y="204">허용 안 된 칸은 막음</text>
+
+    <rect class="bx k-cmd" x="416" y="244" width="170" height="100" rx="9"/>
+    <text class="t c-cmd" x="428" y="266">동작 사전 한 걸음</text>
+    <text class="s" x="428" y="288">코드 + 자기 직전 자세</text>
+    <text class="s" x="428" y="308">→ 기준 자세 q_ref</text>
+    <text class="s" x="428" y="328">중력 입력은 평균값 고정</text>
+
+    <rect class="bx k-plan" x="416" y="356" width="100" height="56" rx="9"/>
+    <text class="t c-plan" x="428" y="378">잔차</text>
+    <text class="s" x="428" y="398">tanh × 작은 폭</text>
+
+    <circle class="bx k-neu" cx="640" cy="384" r="14"/>
+    <text class="t" x="640" y="389" text-anchor="middle">+</text>
+
+    <rect class="bx k-neu" x="670" y="356" width="94" height="56" rx="9"/>
+    <text class="t" x="682" y="378">목표 q*</text>
+    <text class="s" x="682" y="398">τff 0</text>
+
+    <!-- 제어기 셸 -->
+    <rect class="sb" x="798" y="140" width="174" height="96" rx="7"/>
+    <text class="t2" x="810" y="162">기존 제어기가 맡음</text>
+    <text class="s" x="810" y="184">서기 · 비상 정지</text>
+    <text class="s" x="810" y="204">상태추정 · 통신 · 감시</text>
+    <text class="s" x="810" y="224">RL 은 보행 모드만</text>
+    <rect class="bx k-hw" x="798" y="356" width="174" height="56" rx="9"/>
+    <text class="t c-hw" x="812" y="378">드라이버 PD</text>
+    <text class="s" x="812" y="398">학습과 같은 게인</text>
+    <rect class="bx k-hw" x="798" y="428" width="174" height="56" rx="9"/>
+    <text class="t c-hw" x="812" y="450">로봇 · 센서</text>
+    <text class="s" x="812" y="471">IMU · 엔코더</text>
+
+    <!-- 신호 -->
+    <path class="a" d="M488 50 H548" marker-end="url(#mq-ma)"/><text class="lab ls" x="518" y="42" text-anchor="middle">1단계 학습</text>
+    <path class="a" d="M114 86 V138" marker-end="url(#mq-ma)"/><text class="lab" x="122" y="118">명령 · 허용 칸</text>
+    <path class="a" d="M680 86 V270 H588" marker-end="url(#mq-ma)"/><text class="lab" x="688" y="150">얼린 디코더</text>
+    <path class="a" d="M204 236 H220" marker-end="url(#mq-ma)"/>
+    <path class="a" d="M398 206 H414" marker-end="url(#mq-ma)"/>
+    <path class="a" d="M398 290 H406 V384 H414" marker-end="url(#mq-ma)"/>
+    <path class="a" d="M501 222 V242" marker-end="url(#mq-ma)"/><text class="lab" x="509" y="236">코드</text>
+    <path class="a" d="M586 318 H640 V368" marker-end="url(#mq-ma)"/><text class="lab" x="612" y="310" text-anchor="middle">q_ref</text>
+    <path class="a" d="M516 384 H624" marker-end="url(#mq-ma)"/>
+    <path class="a" d="M654 384 H668" marker-end="url(#mq-ma)"/>
+    <path class="a-hw" d="M764 384 H796" marker-end="url(#mq-mh)"/><text class="lab" x="780" y="346" text-anchor="middle">공유메모리</text>
+    <path class="a-hw" d="M885 412 V426" marker-end="url(#mq-mh)"/>
+    <path class="a-st" d="M885 484 V512 H116 V442" marker-end="url(#mq-ms)"/><text class="lab" x="470" y="516" text-anchor="middle">상태 → 다음 틱 관측</text>
+
+    <!-- 학습 때만 -->
+    <rect class="grp off" x="14" y="530" width="972" height="146" rx="10"/>
+    <text class="gl" x="28" y="552">학습 때만 · mjlab · 로봇 여러 대 병렬</text>
+    <rect class="sb" x="28" y="562" width="300" height="104" rx="7"/>
+    <text class="t2" x="40" y="584">1단계 · 동작 사전</text>
+    <text class="s" x="40" y="606">MPC 기록 → 인코더 → 코드</text>
+    <text class="s" x="40" y="626">칸 3 (서기·crawl·trot) + 세부 5 × 5</text>
+    <text class="s" x="40" y="646">디코더 = 자유 실행 손실 · 좌우 거울</text>
+    <rect class="sb" x="340" y="562" width="300" height="104" rx="7"/>
+    <text class="t2" x="352" y="584">2단계 · PPO</text>
+    <text class="s" x="352" y="606">코드 범주형 · 잔차 가우스</text>
+    <text class="s" x="352" y="626">보상: 속도 추종 + 사전 따라가기</text>
+    <text class="s" x="352" y="646">+ 발 들기·체공 − 잔차·미끄럼</text>
+    <rect class="sb" x="652" y="562" width="320" height="104" rx="7"/>
+    <text class="t2" x="664" y="584">무작위화 · 실물 구동기 모델</text>
+    <text class="s" x="664" y="606">구동기 식별 모델 · 행동 지연</text>
+    <text class="s" x="664" y="626">질량 · 무게중심 · 발·관절 마찰</text>
+    <text class="s" x="664" y="646">게인 · 엔코더·IMU 치우침</text>
+
+    <!-- 검증 · 배포 -->
+    <text class="gl" x="28" y="694">검증 · 배포</text>
+    <rect class="bx k-neu" x="28" y="702" width="210" height="70" rx="9"/>
+    <text class="t2" x="40" y="724">내보내기</text>
+    <text class="s" x="40" y="746">actor · 디코더 · 시험 벡터</text>
+    <rect class="bx k-neu" x="268" y="702" width="220" height="70" rx="9"/>
+    <text class="t2" x="280" y="724">C++ 검산</text>
+    <text class="s" x="280" y="746">실제 궤적으로 틱마다 대조</text>
+    <text class="s" x="280" y="764">디코더 자유 실행까지</text>
+    <rect class="bx k-est" x="518" y="702" width="230" height="70" rx="9"/>
+    <text class="t2 c-est" x="530" y="724">판정 sim</text>
+    <text class="s" x="530" y="746">실물 구동기 모델 + 실제 C++</text>
+    <text class="s" x="530" y="764">명령별 추종 · 넘어짐 · 발 높이</text>
+    <rect class="bx k-hw" x="778" y="702" width="194" height="70" rx="9"/>
+    <text class="t2 c-hw" x="790" y="724">실기</text>
+    <text class="s" x="790" y="746">같은 제어기 · RL 모드</text>
+    <text class="s" x="790" y="764">trot 보행 확인</text>
+    <path class="a" d="M238 737 H266" marker-end="url(#mq-ma)"/>
+    <path class="a" d="M488 737 H516" marker-end="url(#mq-ma)"/>
+    <path class="a" d="M748 737 H776" marker-end="url(#mq-ma)"/>
+
+    <!-- 범례 -->
+    <line class="a" x1="24" y1="802" x2="56" y2="802"/><text class="s" x="64" y="806">계산 · 명령</text>
+    <line class="a-st" x1="170" y1="802" x2="202" y2="802"/><text class="s" x="210" y="806">상태 · 관측</text>
+    <line class="a-hw" x1="316" y1="802" x2="348" y2="802"/><text class="s" x="356" y="806">실시간 통신</text>
+    <rect class="grp off" x="460" y="793" width="32" height="18" rx="5"/><text class="s" x="500" y="806">학습 때만</text>
+  </svg>
+  </div>
+  <ul class="amp-notes">
+    <li><b>기준 동작 = MPC 기록으로 배운 동작 사전.</b> 같은 로봇의 MPC 를 sim 에서 굴린 기록으로 동작 사전을 먼저 학습해 얼립니다. 정책은 0.2 s 마다 코드(걸음 칸 + 세부 격자)를 고르고, 디코더가 자기 출력을 되먹여 다음 자세를 만듭니다. 시범 하나를 시계로 재생하지 않으므로 전진·뒤·옆·회전을 코드 선택으로 다룹니다.</li>
+    <li><b>코드는 범주형, 디코더 입력은 고정.</b> 코드를 가우스 분포로 두면 학습 중 폭주해 걸음이 흐트러졌고, 범주형으로 바꾸자 네 다리가 고르게 걸었습니다. 디코더의 중력 입력은 데이터 평균값으로 고정해, 몸이 기울 때 처음 보는 입력으로 동작이 커지는 것을 막았습니다.</li>
+    <li><b>한계: 느린 crawl.</b> 동작 사전은 trot 은 잘 표현하지만, 짧은 시간에 아주 조금씩 움직이는 crawl 의 방향은 표현하지 못했습니다. 그래서 crawl 은 MPC crawl 기록을 시간 기준으로 따라가는 정책으로 따로 학습했습니다(sim 단계).</li>
+  </ul>
+  <h3 class="subfig" id="mq-cmp-h">AMP 학습 구성과 비교</h3>
+  <p class="hint sub">위 AMP 학습 구성(팀 작업)과 이 정책의 차이입니다. 둘 다 기준 동작 + 잔차 틀이지만, 기준 동작을 어디서 가져와 어떻게 만드는지가 다릅니다.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>항목</th><th>AMP 학습 구성</th><th>이 정책</th></tr></thead>
+    <tbody>
+      <tr><td>기준 동작 출처</td><td>합성 crawl 시범 클립</td><td>같은 로봇의 MPC 를 sim 에서 굴린 기록(서기·crawl·trot)</td></tr>
+      <tr><td>기준 동작 만들기</td><td>시범을 시계로 재생 + 앞섬 표</td><td>정책이 고른 코드로 얼린 디코더가 자유 실행</td></tr>
+      <tr><td>정책 출력</td><td>관절 잔차</td><td>코드(범주형) + 관절 잔차</td></tr>
+      <tr><td>명령 범위</td><td>앞으로 걷기 + 방향 되먹임</td><td>전진·뒤·옆·회전을 코드 선택으로</td></tr>
+      <tr><td>관측</td><td>IMU · 관절 · 토크 · 직전 잔차 · 명령 · 걸음 정보, 짧은 이력</td><td>IMU · 관절 · 명령 · 지금 코드 · 사전 오차 · 직전 잔차, 한 틱</td></tr>
+      <tr><td>보상</td><td>시범 따라 하기 채점표, 판별기는 가중 0</td><td>속도 추종 + 사전 따라가기 + 발 들기·체공, 판별기 없음</td></tr>
+      <tr><td>학습 단계</td><td>PPO 한 단계</td><td>동작 사전 학습 → PPO 두 단계</td></tr>
+      <tr><td>실기 보정</td><td>엉덩이 상수 · 미리 밀기 · 기계 오프셋을 손으로 더함</td><td>손 보정 없음. 무작위화와 디코더 입력 고정으로 대신함</td></tr>
+      <tr><td>실행 위치</td><td>Python 런타임 50 Hz + C++ 브리지 1 kHz</td><td>제어기 안 C++ RL 모드. 서기·비상 정지는 기존 셸</td></tr>
+      <tr><td>같은 점</td><td colspan="2">기준 동작 + 잔차 · 위치 목표를 드라이버 PD 가 추종 · PPO · 실물 기준 무작위화 · 판정 sim 으로 회차 확인</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+
+<section class="fig" aria-labelledby="gz-h">
+  <div class="fighead">
+    <h2 id="gz-h">물체 응시 · 시선 제어</h2>
+    <p class="hint">로봇 머리의 시선 제어 구성입니다. 다른 팀이 구현한 코드를 분석해 정리했고, 점선(인지 쪽)은 이 구현 밖입니다.</p>
+  </div>
+  <div class="figwrap">
+  <svg class="arch" id="gaze" viewBox="0 0 1000 530" role="img" aria-labelledby="gz-t gz-d">
+    <title id="gz-t">물체 응시 시선 제어 구성도</title>
+    <desc id="gz-d">인지 쪽이 카메라 영상에서 물체를 찾아 몸 기준 3D 목표점과 roll 을 넘기면, 머리 제어기가 매 5 ms 마다 그 점을 바라보는 자세를 만들고 SLSQP 로 7개 좌표를 풀어 닫힌 식으로 모터 각을 구한 뒤 블렌드해 모터 드라이버 7개에 위치 명령으로 보낸다. IMU 는 위쪽 방향과 머리 기울기를 주고, IK 의 현재 상태는 측정 관절각이 아니라 직전 명령으로 만든다. 머리가 움직이면 카메라 시야가 바뀌고 인지가 새 목표를 보내는 바깥 고리는 이 구현 밖이다.</desc>
+    <defs>
+      <marker id="gz-ma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="gz-ms" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="ah-st" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="gz-mh" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="ah-hw" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>
+
+    <!-- 묶음 -->
+    <text class="gl" x="34" y="29">입력 = 물체 좌표</text>
+    <rect class="grp off" x="290" y="12" width="470" height="112" rx="12"/>
+    <text class="gl" x="304" y="29">인지 · 이 구현 밖</text>
+    <rect class="grp" x="20" y="136" width="740" height="346" rx="12"/>
+    <text class="gl" x="150" y="157">머리 제어기 · 매 5 ms</text>
+    <g class="rt r-plan"><rect x="300" y="145" width="50" height="17" rx="5"/><text x="325" y="157.5" text-anchor="middle">200 Hz</text></g>
+    <rect class="grp" x="780" y="12" width="210" height="470" rx="12"/>
+    <text class="gl" x="794" y="29">구동 · 센서</text>
+
+    <!-- 인지 (이 구현 밖) -->
+    <g class="dim">
+      <rect class="bx k-neu off" x="546" y="42" width="200" height="70" rx="9"/>
+      <text class="t" x="560" y="64">물체 인식</text>
+      <text class="s" x="560" y="86">영상에서 물체 찾기</text>
+      <text class="s" x="560" y="104">3D 위치 계산</text>
+      <rect class="bx k-neu off" x="304" y="42" width="222" height="70" rx="9"/>
+      <text class="t" x="318" y="64">좌표 변환</text>
+      <text class="s" x="318" y="86">카메라 → 몸 기준</text>
+      <text class="s" x="318" y="104">머리 자세 · 장착 위치로</text>
+      <rect class="bx k-hw off" x="794" y="46" width="182" height="62" rx="9"/>
+      <text class="t c-hw" x="808" y="68">카메라</text>
+      <text class="s" x="808" y="90">머리에 장착 · 영상</text>
+    </g>
+
+    <!-- 입력 -->
+    <rect class="bx k-cmd" x="34" y="42" width="236" height="70" rx="9"/>
+    <text class="t c-cmd" x="48" y="64">목표점 p · roll</text>
+    <text class="s" x="48" y="86">몸 기준 (x, y, z) [m]</text>
+    <text class="m s" x="48" y="104">ROS 2 토픽 · 공유메모리</text>
+
+    <!-- 머리 제어기 -->
+    <rect class="bx k-plan" x="34" y="170" width="180" height="124" rx="9"/>
+    <g class="num"><circle cx="50" cy="187" r="9"/><text x="50" y="191" text-anchor="middle">1</text></g>
+    <text class="t c-plan" x="65" y="192">바라볼 자세 R*</text>
+    <text class="s" x="46" y="216">앞 축 → 목표점 방향</text>
+    <text class="s" x="46" y="236">위 → 중력 반대</text>
+    <text class="s" x="46" y="256">+ roll 명령</text>
+    <text class="s" x="46" y="278">눈 위치 = 순기구학</text>
+
+    <rect class="bx k-plan" x="236" y="170" width="220" height="170" rx="9"/>
+    <g class="num"><circle cx="252" cy="187" r="9"/><text x="252" y="191" text-anchor="middle">2</text></g>
+    <text class="t c-plan" x="267" y="192">시선 IK</text>
+    <g class="rt r-plan"><rect x="366" y="179" width="80" height="17" rx="5"/><text x="406" y="191.5" text-anchor="middle">NLopt SLSQP</text></g>
+    <text class="s" x="248" y="216">변수 7 좌표 · 관절 한계</text>
+    <text class="s" x="248" y="238">비용 = 자세 오차</text>
+    <text class="s" x="260" y="258">+ 시선 오차 + 중립 당김</text>
+    <text class="s" x="248" y="280">직전 해에서 시작</text>
+    <text class="s" x="248" y="300">기울기 = 수치 미분</text>
+    <text class="s" x="248" y="322">실패하면 직전 해 유지</text>
+
+    <rect class="bx k-exec" x="478" y="170" width="128" height="100" rx="9"/>
+    <g class="num"><circle cx="494" cy="187" r="9"/><text x="494" y="191" text-anchor="middle">3</text></g>
+    <text class="t c-exec" x="509" y="192">모터 각</text>
+    <text class="s" x="490" y="216">닫힌 식 변환</text>
+    <text class="s" x="490" y="236">차동 기어 · 링크</text>
+
+    <rect class="bx k-exec" x="628" y="170" width="120" height="100" rx="9"/>
+    <g class="num"><circle cx="644" cy="187" r="9"/><text x="644" y="191" text-anchor="middle">4</text></g>
+    <text class="t c-exec" x="659" y="192">블렌드</text>
+    <text class="s" x="640" y="216">목표가 바뀌면</text>
+    <text class="s" x="640" y="236">지금 명령에서</text>
+    <text class="s" x="640" y="256">사인 곡선으로</text>
+
+    <rect class="sb" x="478" y="284" width="270" height="68" rx="7"/>
+    <text class="t2" x="490" y="305">열린 루프</text>
+    <text class="s" x="490" y="325">측정 관절각은 보고만</text>
+    <text class="s" x="490" y="343">영상 오차는 인지 쪽 몫</text>
+
+    <rect class="bx k-est" x="34" y="370" width="714" height="96" rx="9"/>
+    <text class="t c-est" x="48" y="392">상태 · IMU 처리</text>
+    <text class="s" x="48" y="416">목 좌표 = 직전 명령 위주 (측정 관절각 대신)</text>
+    <text class="s" x="48" y="438">머리 pitch·roll = 머리·몸 IMU 차이로 추정 (작은 SLSQP)</text>
+    <text class="s" x="48" y="458">위쪽 방향 = 머리 IMU</text>
+
+    <!-- 구동 · 센서 -->
+    <rect class="bx k-hw" x="794" y="196" width="182" height="62" rx="9"/>
+    <text class="t c-hw" x="808" y="218">모터 드라이버 ×7</text>
+    <text class="s" x="808" y="240">드라이버 안 위치 제어</text>
+    <rect class="bx k-hw" x="794" y="290" width="182" height="62" rx="9"/>
+    <text class="t c-hw" x="808" y="312">머리 · 목 7축</text>
+    <text class="s" x="808" y="334">카메라도 같이 움직임</text>
+    <rect class="bx k-hw" x="794" y="396" width="182" height="62" rx="9"/>
+    <text class="t c-hw" x="808" y="418">IMU ×2</text>
+    <text class="s" x="808" y="440">머리 · 몸통 자세</text>
+
+    <!-- 신호 -->
+    <g class="dim">
+      <path class="a" d="M794 77 H748" marker-end="url(#gz-ma)"/>
+      <path class="a" d="M546 77 H528" marker-end="url(#gz-ma)"/>
+      <path class="a" d="M304 77 H272" marker-end="url(#gz-ma)"/>
+      <path class="a-off" d="M976 321 H984 V77 H978" marker-end="url(#gz-ma)"/>
+    </g>
+    <path class="a" d="M124 112 V168" marker-end="url(#gz-ma)"/><text class="lab ls" x="132" y="129">p · roll</text>
+    <path class="a" d="M214 232 H234" marker-end="url(#gz-ma)"/><text class="lab" x="224" y="225" text-anchor="middle">R*</text>
+    <path class="a" d="M456 220 H476" marker-end="url(#gz-ma)"/>
+    <path class="a" d="M606 220 H626" marker-end="url(#gz-ma)"/>
+    <path class="a" d="M748 220 H792" marker-end="url(#gz-ma)"/>
+    <path class="a-hw" d="M885 258 V288" marker-end="url(#gz-mh)"/>
+    <path class="a-st" d="M124 370 V296" marker-end="url(#gz-ms)"/><text class="lab" x="132" y="338">위쪽 · 머리 기울기</text>
+    <path class="a-st" d="M346 370 V342" marker-end="url(#gz-ms)"/><text class="lab" x="354" y="361">시작점</text>
+    <path class="a-st" d="M794 427 H750" marker-end="url(#gz-ms)"/>
+    <path class="a-off" d="M794 250 H770 V318 H750" marker-end="url(#gz-ma)"/>
+
+    <!-- 범례 -->
+    <line class="a" x1="24" y1="506" x2="56" y2="506"/><text class="s" x="64" y="510">명령 · 계산</text>
+    <line class="a-st" x1="160" y1="506" x2="192" y2="506"/><text class="s" x="200" y="510">측정 · 상태</text>
+    <line class="a-off" x1="296" y1="506" x2="328" y2="506"/><text class="s" x="336" y="510">제어에 안 쓰는 경로 · 바깥 고리</text>
+    <rect class="grp off" x="560" y="497" width="34" height="18" rx="5"/><text class="s" x="602" y="510">인지 쪽 · 이 구현 밖</text>
+    <g class="num"><circle cx="776" cy="506" r="9"/><text x="776" y="510" text-anchor="middle">1</text></g><text class="s" x="791" y="510">계산 순서</text>
+  </svg>
+  </div>
+  <div class="eq">min<sub>q</sub>&nbsp; w<sub>R</sub>‖log(R*·R(q)<sup>T</sup>)‖² + w<sub>g</sub>·2(1 − x(q)·x*) + w<sub>0</sub>‖q − q<sub>0</sub>‖² &nbsp;&nbsp;<span class="lbl">s.t.</span>&nbsp; q<sub>min</sub> ≤ q ≤ q<sub>max</sub></div>
+  <p class="eqnote">x(q) = 머리 앞 축 · x* = 눈에서 목표점으로 향하는 방향 · R* = x* 와 중력 위쪽·roll 로 만든 바라볼 자세 · q<sub>0</sub> = 중립 자세. 가중치는 자세 &gt; 시선 &gt; 중립 순이고, 속도·가속 부드러움 항은 구조만 있고 꺼져 있습니다.</p>
+  <ul class="amp-notes">
+    <li><b>좌표만 주면 됨.</b> 인지는 몸 기준 3D 점과 roll 만 넘기고, 머리 제어기가 그 점을 바라보는 자세를 매 주기 다시 풉니다.</li>
+    <li><b>궤적이 아니라 자세 하나.</b> 매 주기 지금 있어야 할 자세만 최적화하고, 목표가 바뀔 때의 움직임은 블렌드가 만듭니다. 7 좌표로 회전 3자유도를 만드는 남는 자유도는 중립 자세 항이 정합니다.</li>
+    <li><b>열린 루프.</b> 영상 오차를 다시 보지 않으므로, 움직이는 물체를 정확히 따라가려면 인지가 새 목표를 계속 보내야 합니다(점선 바깥 고리).</li>
+  </ul>
+</section>
+
+<footer>회사 프로젝트라 로봇 이름, 실측 수치, 튜닝 값, 소스 코드는 싣지 않았습니다.</footer>
+</div>
+
+<script>
+(function(){
+  var svg = document.getElementById('arch');
+  var btns = Array.prototype.slice.call(document.querySelectorAll('.step[data-step]'));
+  var parts = Array.prototype.slice.call(svg.querySelectorAll('[data-steps]'));
+  var cur = 0, N = 7;
+  function show(n){
+    cur = n;
+    svg.classList.toggle('focus', n > 0);
+    parts.forEach(function(p){
+      var on = n > 0 && p.getAttribute('data-steps').split(' ').indexOf(String(n)) >= 0;
+      p.classList.toggle('on', on);
+    });
+    btns.forEach(function(b){ b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-step')) === n)); });
+  }
+  btns.forEach(function(b){
+    b.addEventListener('click', function(){
+      var n = Number(b.getAttribute('data-step'));
+      show(n === cur ? 0 : n);
+    });
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.key === 'ArrowRight'){ show(cur >= N ? 1 : cur + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft'){ show(cur <= 1 ? N : cur - 1); e.preventDefault(); }
+    else if (e.key === 'Escape'){ show(0); }
+  });
+})();
+</script>
+
+</body></html>

@@ -5,6 +5,16 @@
 
 ---
 
+## 대표 프로젝트
+
+**[사족 보행 제어 · MPC, WBIC와 잔차 강화학습](docs/quadruped.md)**
+
+실기에서 정지 명령 뒤 로봇이 뒤로 움직인 사례를 중심으로, 제어 구조와 학습 데이터의 역할, 정책별 검증 범위를 정리했습니다.
+
+[인터랙티브 구조도 다운로드](https://raw.githubusercontent.com/jeongsunghun-afk/jeongsunghun-afk/main/docs/mpc_wbic_quad.html) · HTML을 저장한 뒤 브라우저에서 열면 방향키로 제어 흐름을 따라갈 수 있습니다.
+
+---
+
 ## 하는 일
 
 **보행 제어기 설계**  
