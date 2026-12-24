@@ -179,7 +179,7 @@
   .top nav{border:0;margin:0;padding:6px 0}
   .top nav a,.return{color:var(--ink-2);text-decoration:none}
   .top nav a:hover,.return:hover{color:var(--cmd);text-decoration:underline}
-  .index{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 14px}
+  .index{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 14px}
   .index a{display:block;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:9px;font-weight:650;font-size:14px}
   .index small{display:block;font:12px var(--mono);color:var(--cmd);margin-bottom:3px}
   .index a[aria-current],.index a:hover{background:var(--cmd-soft);border-color:var(--cmd)}
@@ -218,6 +218,19 @@
   #variant-info{padding:12px 14px;margin:10px 0;background:var(--paper);border-left:3px solid var(--plan);word-break:keep-all;font-size:14px}
   #rlpol [data-field]{fill:var(--plan);font-weight:600}
   .map a{color:var(--plan)}
+  .index a:last-child{border-color:var(--cmd)}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+  .pair strong,.pair div{border-radius:9px;padding:12px 16px;overflow-wrap:anywhere}
+  .pair strong{background:var(--cmd-soft);color:var(--cmd);text-align:center;font-size:16px}
+  .pair strong:nth-child(2){background:var(--hw-soft);color:var(--hw)}
+  .pair div{border:1px solid var(--rule);font-size:14px;color:var(--ink-2)}
+  .pair b{display:block;color:var(--ink);margin-bottom:3px}
+  .pair h3{grid-column:1/-1;text-align:center;color:var(--plan);font-size:14px;margin:3px 0 0}
+  .pair h3 span{font-weight:400;color:var(--ink-2)}
+  .pair .drive{background:var(--paper)}
+  #compare .paths{display:flex;gap:12px 24px;flex-wrap:wrap;font-size:14px}
+  @media(max-width:970px){.index{grid-template-columns:repeat(3,1fr)}.index a:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}.index a:last-child small{margin:0}}
+  @media(max-width:540px){.index{grid-template-columns:repeat(2,1fr)}.pair{gap:6px}.pair div,.pair strong{font-size:13px;padding:9px}.pair h3 span{display:block}}
 </style></head><body>
 
 <div class="wrap">
@@ -258,7 +271,7 @@
     <a href="#mq-h">소형 사족</a><a href="#gz-h">시선 제어</a>
   </nav>
 </header>
-<nav id="maps" class="index" aria-label="기술 구조도"><a href="#dual"><small>01</small>양팔 협조</a><a href="#force"><small>02</small>위치·힘 제어</a><a href="#reference"><small>03</small>MPC 참조표</a><a href="#residual"><small>04</small>BC · PPO</a><a href="#measured"><small>05</small>실측 미세조정</a><a href="#validation"><small>06</small>실기 검증</a></nav>
+<nav id="maps" class="index" aria-label="기술 구조도"><a href="#dual"><small>01</small>양팔 협조</a><a href="#force"><small>02</small>위치·힘 제어</a><a href="#reference"><small>03</small>MPC 참조표</a><a href="#residual"><small>04</small>BC · PPO</a><a href="#measured"><small>05</small>실측 미세조정</a><a href="#validation"><small>06</small>실기 검증</a><a href="#compare"><small>07</small>구조 비교</a></nav>
 <section id="dual" class="map" aria-labelledby="dual-title">
   <div class="kicker">01　/　MANIPULATION<span class="badge">체결 자동화 구현 · 협조 제어는 설계안</span></div>
   <h2 id="dual-title">두 팔이 하나의 물체를 다룰 때</h2>
@@ -583,6 +596,29 @@
   <div class="hint">┄┄▶　보완한 모델로 재평가</div>
   <p class="note"><b>정지 응답을 읽는 법</b>정지 명령 시점부터의 순변위와 최대 전진 지점에서 되돌아온 거리를 별도로 봅니다. 속도 추정기의 명령 입력 가중치를 0으로 고정했지만, 추정기가 복귀의 원인이었다고 단정할 근거는 아직 부족합니다.</p>
   <a href="#rl-h">기본 정책과 후속 정책의 추론 구조 비교 →</a>
+</section>
+
+<section class="map" id="compare" aria-labelledby="compare-title">
+  <div class="kicker">07　/　CONTROL ARCHITECTURE</div>
+  <h2 id="compare-title">사족 로봇과 소형 사족의 MPC · RL 비교</h2>
+  <p>두 플랫폼 모두 C++ 제어 루프에서 센서를 읽고 상태를 추정한 뒤 MPC 또는 RL로 보행 목표를 만듭니다. 아래 두 열은 같은 단계에서 각 로봇이 어떻게 동작하는지 보여 줍니다.</p>
+  <div class="pair">
+    <strong>사족 로봇</strong><strong>소형 사족 · 모션 지그</strong>
+    <h3>01　관측과 상태 추정</h3>
+    <div><b>IMU + 관절 상태</b>접촉한 발의 기구학 정보와 IMU를 융합합니다. RL 정책에는 별도의 몸통 속도 추정기가 있습니다.</div>
+    <div><b>IMU + 위치 서보 피드백</b>새 관절 위치가 들어올 때 차분과 저역 필터로 속도를 구합니다. 접촉한 발과 IMU로 몸통 상태를 추정합니다.</div>
+    <h3>02 A　MPC 모드 <span>· 예측 구간의 접촉력을 계획</span></h3>
+    <div><b>Convex MPC → WBIC</b>접촉력 계획과 발 궤적을 바탕으로 관절 목표와 피드포워드 토크를 계산합니다.</div>
+    <div><b>Convex MPC → WBIC</b>소형 로봇의 기구와 관성 모델을 적용합니다. 계산한 관절 명령을 위치 서보에 맞게 변환합니다.</div>
+    <h3>02 B　RL 모드 <span>· 대표 트롯 정책 비교</span></h3>
+    <div><b>MPC 참조표 → 기준각 + 잔차</b>다음 위상 구간에서 속도 명령을 축별로 보간합니다. 현재 관측과 추정값으로 결정한 잔차를 기준각에 더합니다.</div>
+    <div><b>MPC 동작 사전 → 코드 선택 + 잔차</b>정책이 동작 코드와 관절 잔차를 출력합니다. 학습 후 고정한 디코더가 코드로 기준각을 만들고 여기에 잔차를 더합니다.</div>
+    <h3>03　선택한 모드의 출력 → 다리 16축</h3>
+    <div class="drive"><b>EtherCAT → CAN-FD → 드라이버 PD</b>MPC는 목표와 피드포워드 토크를 전달합니다. 잔차 RL은 토크 효과를 미리 참조각에 반영해 별도의 피드포워드 토크는 0입니다.</div>
+    <div class="drive"><b>EtherCAT → RS485 → 위치 서보</b>보행 시 하드웨어 변환 계층에서 속도 오차와 피드포워드 항을 목표각에 반영합니다. 위치 서보가 변환된 각도를 추종합니다.</div>
+  </div>
+  <p class="note"><b>목과 집게를 장착한 소형 사족</b>다리와 별도의 USB 경로로 목과 집게를 구동합니다. 이 구성의 학습 정책은 보행과 서서 조작을 다룹니다. 서서 조작할 때는 목의 역기구학으로 목표 자세를 구하고 다리로 균형을 잡습니다.</p>
+  <p class="paths"><a href="#fig-h">MPC · WBIC 구조도 →</a><a href="#rl-h">잔차 RL 정책 비교 →</a><a href="#mq-h">소형 사족 동작 사전 →</a></p>
 </section>
 
 <div class="chapter">
@@ -1624,7 +1660,7 @@
   <ul class="amp-notes">
     <li><b>기준 동작 = MPC 기록으로 배운 동작 사전.</b> 같은 로봇의 MPC 를 sim 에서 굴린 기록으로 동작 사전을 먼저 학습해 얼립니다. 정책은 0.2 s 마다 코드(걸음 칸 + 세부 격자)를 고르고, 디코더가 자기 출력을 되먹여 다음 자세를 만듭니다. 시범 하나를 시계로 재생하지 않으므로 전진·뒤·옆·회전을 코드 선택으로 다룹니다.</li>
     <li><b>코드는 범주형, 디코더 입력은 고정.</b> 코드를 가우스 분포로 두면 학습 중 폭주해 걸음이 흐트러졌고, 범주형으로 바꾸자 네 다리가 고르게 걸었습니다. 디코더의 중력 입력은 데이터 평균값으로 고정해, 몸이 기울 때 처음 보는 입력으로 동작이 커지는 것을 막았습니다.</li>
-    <li><b>한계: 느린 crawl.</b> 동작 사전은 trot 은 잘 표현하지만, 짧은 시간에 아주 조금씩 움직이는 crawl 의 방향은 표현하지 못했습니다. 그래서 crawl 은 MPC crawl 기록을 시간 기준으로 따라가는 정책으로 따로 학습했습니다(sim 단계).</li>
+    <li><b>한계: 느린 crawl.</b> 동작 사전은 trot 은 잘 표현하지만, 짧은 시간에 아주 조금씩 움직이는 crawl 의 방향은 표현하지 못했습니다. 그래서 느린 보행은 MPC 시범을 시간에 맞춰 추종하는 별도 정책으로 학습했습니다.</li>
   </ul>
   <h3 class="subfig" id="mq-cmp-h">AMP 학습 구성과 비교</h3>
   <p class="hint sub">위 AMP 학습 구성(팀 작업)과 이 정책의 차이입니다. 둘 다 기준 동작 + 잔차 틀이지만, 기준 동작을 어디서 가져와 어떻게 만드는지가 다릅니다.</p>
